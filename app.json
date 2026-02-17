@@ -1,49 +1,63 @@
 {
-    "expo": {
-        "name": "TerraRun",
-        "slug": "terrarun",
-        "version": "1.0.0",
-        "orientation": "portrait",
-        "icon": "./assets/icon.png",
-        "userInterfaceStyle": "automatic",
-        "splash": {
-            "image": "./assets/splash.png",
-            "resizeMode": "contain",
-            "backgroundColor": "#7C3AED"
-        },
-        "assetBundlePatterns": [
-            "**/*"
-        ],
-        "ios": {
-            "supportsTablet": true,
-            "bundleIdentifier": "com.terrarun.app",
-            "infoPlist": {
-                "NSLocationWhenInUseUsageDescription": "TerraRun needs your location to track your runs and claim territory.",
-                "NSLocationAlwaysAndWhenInUseUsageDescription": "TerraRun needs your location to track your runs in the background.",
-                "UIBackgroundModes": [
-                    "location"
-                ]
-            }
-        },
-        "android": {
-            "package": "com.terrarun.app",
-            "adaptiveIcon": {
-                "foregroundImage": "./assets/adaptive-icon.png",
-                "backgroundColor": "#7C3AED"
-            },
-            "permissions": [
-                "ACCESS_FINE_LOCATION",
-                "ACCESS_COARSE_LOCATION",
-                "ACCESS_BACKGROUND_LOCATION"
-            ]
-        },
-        "plugins": [
-            [
-                "expo-location",
-                {
-                    "locationAlwaysAndWhenInUsePermission": "Allow TerraRun to track your runs and claim territory."
-                }
-            ]
+  "expo": {
+    "name": "TerraRun",
+    "slug": "terrarun",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#7C3AED"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/bb6238b3-3e7a-47e6-95a8-53d2cda4c784"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.terrarun.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "TerraRun needs your location to track your runs and claim territory.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "TerraRun needs your location to track your runs in the background.",
+        "UIBackgroundModes": [
+          "location"
         ]
-    }
+      }
+    },
+    "android": {
+      "package": "com.terrarun.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#7C3AED"
+      },
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow TerraRun to track your runs and claim territory."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "bb6238b3-3e7a-47e6-95a8-53d2cda4c784"
+      }
+    },
+    "owner": "abrahams"
+  }
 }

@@ -52,7 +52,9 @@ export default function AuthScreen() {
                 signIn(response.data.access_token);
             }
         } catch (error) {
-            Alert.alert('Google Login Failed', error.message);
+            console.error('Google Login Error:', error);
+            const errorMessage = error.response?.data?.detail || error.message || 'Google authentication failed';
+            Alert.alert('Google Login Failed', errorMessage);
         } finally {
             setLoading(false);
         }
@@ -77,7 +79,9 @@ export default function AuthScreen() {
                 signIn(response.data.access_token);
             }
         } catch (error) {
-            Alert.alert('Error', error.response?.data?.detail || 'Authentication failed');
+            console.error('Auth Error:', error);
+            const errorMessage = error.response?.data?.detail || error.message || 'Authentication failed';
+            Alert.alert('Error', errorMessage);
         } finally {
             setLoading(false);
         }
