@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthControls } from "@/components/auth-controls";
 import { ClaimSparkle } from "@/components/claim-sparkle";
+import { GameHub } from "@/components/game-hub";
 import { RunnerAvatar } from "@/components/runner-avatar";
 import { TerritoryMap, type TerritoryTile } from "@/components/territory-map";
+import { useAuthSession } from "@/hooks/use-auth-session";
 import { useRunTracker } from "@/hooks/use-run-tracker";
 
 const tips = [
@@ -18,11 +20,13 @@ const formatDuration = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 export function TerraRunApp() {
-  const { run, start, stop } = useRunTracker();
   const [location, setLocation] = useState<GeolocationPosition | null>(null);
   const [tiles, setTiles] = useState<TerritoryTile[]>([]);
   const [tip, setTip] = useState(tips[0]);
   const [loading, setLoading] = useState(true);
+  const [questProgress, setQuestProgress] = useState(0);
+  const [cityRank, setCityRank] = useState<number | null>(null);
+  const { session } = useAuthSession();
 
   const refreshTerritory = useCallback(async (position: GeolocationPosition) => {
     if (!API_BASE_URL) return;
@@ -41,6 +45,25 @@ export function TerraRunApp() {
       // The map remains useful offline or while the game service warms up.
     }
   }, []);
+
+  const refreshGame = useCallback(async () => {
+    if (!API_BASE_URL || !session) return;
+    const headers = { Authorization: `Bearer ${session.access_token}` };
+    const [quests, stats] = await Promise.all([
+      fetch(`${API_BASE_URL}/api/game/quests`, { headers }),
+      fetch(`${API_BASE_URL}/api/territory/stats`, { headers }),
+    ]);
+    if (quests.ok) {
+      const data = await quests.json() as { daily: Array<{ id: string; progress: number }> };
+      setQuestProgress(data.daily.find((quest) => quest.id === "claim-three")?.progress ?? 0);
+    }
+    if (stats.ok) setCityRank((await stats.json() as { city_rank: number }).city_rank);
+  }, [session]);
+
+  const { run, start, stop } = useRunTracker({
+    accessToken: session?.access_token,
+    onTerritoryChange: () => { if (location) void refreshTerritory(location); void refreshGame(); },
+  });
 
   useEffect(() => {
     const onLocation = (position: GeolocationPosition) => {
@@ -66,6 +89,8 @@ export function TerraRunApp() {
     const poller = window.setInterval(() => void refreshTerritory(location), 5_000);
     return () => window.clearInterval(poller);
   }, [location, refreshTerritory]);
+
+  useEffect(() => { void refreshGame(); }, [refreshGame]);
 
   const distance = useMemo(() => (run.distanceMeters / 1000).toFixed(2), [run.distanceMeters]);
 
@@ -95,7 +120,7 @@ export function TerraRunApp() {
         <a className="wordmark" href="/">terra<span>run</span></a>
         <div className="header-right">
           <span className="streak">🔥 4 day spark</span>
-          <RunnerAvatar seed="terrarun-runner" size={34} />
+          <RunnerAvatar seed={session?.user.user_metadata.username ?? "terrarun-runner"} size={34} />
           <AuthControls />
         </div>
       </header>
@@ -109,8 +134,8 @@ export function TerraRunApp() {
         <div className="claim-bubble">
           <span className="orb">✦</span>
           <div>
-            <b>3 blocks left</b>
-            <small>to unlock Sunset Trail</small>
+            <b>{Math.max(0, 3 - questProgress)} blocks left</b>
+            <small>{session ? "to complete today’s claim quest" : "create a runner to start claiming"}</small>
           </div>
           <ClaimSparkle active={run.isRunning} />
         </div>
@@ -120,7 +145,7 @@ export function TerraRunApp() {
             <b>{run.isRunning ? formatDuration(run.durationSeconds) : "Ready"}</b>
             <span>{run.isRunning ? "elapsed" : "to explore"}</span>
           </div>
-          <button className={run.isRunning ? "finish-run" : "start-run"} onClick={run.isRunning ? stop : start}>
+          <button className={run.isRunning ? "finish-run" : "start-run"} onClick={() => void (run.isRunning ? stop() : start())}>
             {run.isRunning ? "Finish run" : "Start a run"}<span>→</span>
           </button>
         </div>
@@ -131,9 +156,9 @@ export function TerraRunApp() {
         <article className="mission-card">
           <div className="mission-icon">⚡</div>
           <div><p className="kicker">TODAY’S QUEST</p><h2>Scout 3 new blocks</h2><p>+120 XP · Sunset Trail ribbon</p></div>
-          <span className="progress">0/3</span>
+          <span className="progress">{questProgress}/3</span>
         </article>
-        <article className="mini-card"><p className="kicker">CITY RANK</p><h2>#12 <span>↑ 3</span></h2><p>340 XP to Top 10</p></article>
+        <article className="mini-card"><p className="kicker">CITY RANK</p><h2>{cityRank ? `#${cityRank}` : "—"} <span>✦</span></h2><p>{session ? "Every block moves you up." : "Join to enter the city board."}</p></article>
         <article className="mini-card tip"><p className="kicker">RUN SMART</p><h2>{tip}</h2></article>
       </section>
 
@@ -141,6 +166,7 @@ export function TerraRunApp() {
         <div><p className="kicker">NEIGHBOURHOOD PULSE</p><h2>Good routes make good stories.</h2></div>
         <button className="text-button">See city board →</button>
       </section>
+      <GameHub accessToken={session?.access_token} />
     </main>
   );
 }
