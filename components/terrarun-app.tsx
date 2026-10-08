@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useRunTracker } from "@/hooks/use-run-tracker";
 import { TerritoryMap } from "@/components/territory-map";
 import { AuthControls } from "@/components/auth-controls";
+import { RunnerAvatar } from "@/components/runner-avatar";
+import { ClaimSparkle } from "@/components/claim-sparkle";
 
 const tips=["Take the well-lit route today.","Recovery is part of the streak.","Water first, then the extra block."];
 const fmt=(s:number)=>`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
