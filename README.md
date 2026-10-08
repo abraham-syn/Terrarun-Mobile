@@ -1,6 +1,40 @@
-# TerraRun Mobile App
+# TerraRun Frontend
 
-React Native Expo mobile application for the TerraRun territory-control running game.
+Browser-first progressive web app for the TerraRun territory-running game. It is a frontend-only project and communicates with the separately deployed `Terrarun-Backend` API.
+
+## Current migration status
+
+- Next.js PWA shell with install metadata and an offline service-worker shell
+- OAuth boundary prepared for Stack Auth; add the Stack keys to `.env.local` and enable Google in the Stack dashboard
+- Foreground browser location tracking with GPS-noise and impossible-jump rejection
+- Live distance, duration, route-point state, mission briefing, leaderboard, health tips, and squad discovery UI
+- Vercel and GitHub Actions configuration included
+
+> Browser PWAs cannot guarantee GPS tracking after the browser is backgrounded or closed. Keep a native Capacitor companion for true background-run tracking.
+
+## Environment
+
+Copy `.env.example` to `.env.local` and set the backend URL and Stack Auth credentials. Do not commit secrets.
+
+## Run locally
+
+```bash
+npm install
+npm run dev
+```
+
+## Tests
+
+```bash
+npm test
+npm run build
+```
+
+## Deploy
+
+Import this GitHub repository into Vercel as a Next.js project. Add the values from `.env.example` in Vercel's Production, Preview, and Development environments. Every push then receives a Vercel deployment.
+
+<!-- Historical Expo instructions retained in source control only; the active product is the PWA. -->
 
 ## Features
 
@@ -157,6 +191,10 @@ eas submit --platform android
 - Use Expo Go for rapid development
 - Build standalone apps for production testing
 
-## License
+## Background-location boundary
 
-MIT
+Mobile browsers only provide location updates while the page is open and allowed to run. This PWA requests foreground location when a run starts and communicates that limitation. The prior Expo implementation remains under `legacy-mobile/` as a reference while a Capacitor native companion is designed; that companion is the path to reliable Android/iOS background-location permission and tracking.
+
+## Retention and safety
+
+The loading briefing surfaces a daily mission, local leaderboard, and cosmetic prize before the map becomes interactive. Rewards must remain tied to verified, plausible run segments and should never encourage unsafe routing, trespass, distraction, or overexertion.
