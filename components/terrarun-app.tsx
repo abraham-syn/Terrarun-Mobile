@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRunTracker } from "@/hooks/use-run-tracker";
 import { TerritoryMap } from "@/components/territory-map";
+import { AuthControls } from "@/components/auth-controls";
 
 type Squad = { id: string; name: string; handle: string; description: string; members: string[] };
 
@@ -90,7 +91,7 @@ export function TerraRunApp() {
     <main className="shell">
       <header className="topbar">
         <div><p className="eyebrow">TERRARUN</p><h1>Claim your city safely.</h1></div>
-        <a className="auth-button" href="/handler/signin?after_auth_return_to=/">Sign in with OAuth</a>
+        <AuthControls />
       </header>
 
       <section className="briefing-card" aria-label="Daily run briefing">

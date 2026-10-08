@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
-import { StackProvider } from "@stackframe/stack";
-import { stackConfigured, stackServerApp } from "@/stack";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,10 +10,11 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const content = stackConfigured ? <StackProvider app={stackServerApp}>{children}</StackProvider> : children;
   return (
     <html lang="en">
-      <body><ServiceWorkerRegister />{content}</body>
+      <body>
+        <ServiceWorkerRegister />{children}
+      </body>
     </html>
   );
 }
