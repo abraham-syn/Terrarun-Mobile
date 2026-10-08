@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@dicebear/collection": "^9.4.2",
-    "@dicebear/core": "^10.7.0",
+    "@dicebear/core": "^9.4.2",
     "@lottiefiles/dotlottie-react": "^0.20.0",
     "@supabase/supabase-js": "^2.117.3",
     "maplibre-gl": "^5.12.0",
