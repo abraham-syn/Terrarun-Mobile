@@ -3,7 +3,9 @@
 import { FormEvent, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
-const addressFor = (username: string) => `${username.trim().toLowerCase().replace(/[^a-z0-9_]/g, "")}@terrarun.local`;
+// Supabase's password provider requires an email-shaped identifier. Keep that
+// implementation detail private: runners only ever choose a username.
+const addressFor = (username: string) => `${username.trim().toLowerCase().replace(/[^a-z0-9_]/g, "")}@login.terrarun.app`;
 
 export function AuthControls() {
   const [open, setOpen] = useState(false); const [username, setUsername] = useState(""); const [password, setPassword] = useState("");
