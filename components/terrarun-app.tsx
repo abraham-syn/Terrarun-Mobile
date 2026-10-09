@@ -10,6 +10,7 @@ import { RunnerAvatar } from "@/components/runner-avatar";
 import { TerritoryMap, type MapRival, type TerritoryTile } from "@/components/territory-map";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { useRunTracker } from "@/hooks/use-run-tracker";
+import { useTerraRunAnalytics } from "@/hooks/use-terrarun-analytics";
 
 const tips = [
   "Take the well-lit route today.",
@@ -40,6 +41,7 @@ export function TerraRunApp() {
   const locationWatchId = useRef<number | null>(null);
   const locationRef = useRef<GeolocationPosition | null>(null);
   const { session } = useAuthSession();
+  const trackMilestone = useTerraRunAnalytics(session?.access_token);
 
   const refreshTerritory = useCallback(async (position: GeolocationPosition) => {
     if (!API_BASE_URL) return;
@@ -77,13 +79,17 @@ export function TerraRunApp() {
     accessToken: session?.access_token,
     onPosition: setLocation,
     onTerritoryChange: () => { if (location) void refreshTerritory(location); void refreshGame(); },
-    onTerritoryEvent: ({ claimed, enclosed }) => setCelebration({
-      id: `run-${Date.now()}`,
-      title: enclosed ? "LOOP SEALED!" : claimed > 1 ? "TERRITORY COMBO!" : "BLOCK CLAIMED!",
-      body: enclosed ? `${enclosed} enclosed blocks are now in your colour.` : claimed > 1 ? `${claimed} fresh blocks joined your violet zone.` : "First steps become first territory.",
-      tone: enclosed ? "prize" : "claim",
-      xp: enclosed * 20 + claimed * 10,
-    }),
+    onTerritoryEvent: ({ claimed, enclosed }) => {
+      if (claimed) trackMilestone("first_claimed_block");
+      if (enclosed) trackMilestone("first_loop");
+      setCelebration({
+        id: `run-${Date.now()}`,
+        title: enclosed ? "LOOP SEALED!" : claimed > 1 ? "TERRITORY COMBO!" : "BLOCK CLAIMED!",
+        body: enclosed ? `${enclosed} enclosed blocks are now in your colour.` : claimed > 1 ? `${claimed} fresh blocks joined your violet zone.` : "First steps become first territory.",
+        tone: enclosed ? "prize" : "claim",
+        xp: enclosed * 20 + claimed * 10,
+      });
+    },
   });
 
   const signalRival = useCallback(async (kind: "HYPE" | "CHALLENGE" | "DEFEND") => {
@@ -114,6 +120,7 @@ export function TerraRunApp() {
     const updateLocation = (position: GeolocationPosition) => {
       setLocation(position);
       setLocationState("ready");
+      trackMilestone("first_gps_fix");
     };
     const onLocationError = () => setLocationState("blocked");
     const options = {
@@ -126,12 +133,13 @@ export function TerraRunApp() {
       void refreshTerritory(position);
       if (locationWatchId.current === null) locationWatchId.current = navigator.geolocation.watchPosition(updateLocation, onLocationError, options);
     }, onLocationError, options);
-  }, [refreshTerritory]);
+  }, [refreshTerritory, trackMilestone]);
 
   useEffect(() => {
     const lessonTimers = [650, 1300].map((delay, index) => window.setTimeout(() => setSplashStep(index + 1), delay));
     const splashTimer = window.setTimeout(() => {
       setLoading(false);
+      trackMilestone("onboarding_completed");
       locateMe();
     }, 2_000);
     const tipTimer = window.setTimeout(() => setTip(tips[1]), 1300);
@@ -140,7 +148,7 @@ export function TerraRunApp() {
       window.clearTimeout(splashTimer);
       window.clearTimeout(tipTimer);
     };
-  }, [locateMe]);
+  }, [locateMe, trackMilestone]);
 
   useEffect(() => {
     locationRef.current = location;
@@ -233,7 +241,7 @@ export function TerraRunApp() {
           <div className="rival-card__actions"><button onClick={() => void signalRival("HYPE")}>👏 Hype</button><button onClick={() => void signalRival("CHALLENGE")}>⚡ I&apos;m coming</button><button onClick={() => void signalRival("DEFEND")}>🛡 Back off</button></div>
         </aside>}
         <CityPulse accessToken={session?.access_token} notice={celebration} onDismiss={() => setCelebration(null)} />
-        <GameHub accessToken={session?.access_token} />
+        <GameHub accessToken={session?.access_token} onSquadInteraction={() => trackMilestone("first_squad_interaction")} />
       </section>
     </main>
   );
