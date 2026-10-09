@@ -1,13 +1,15 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { clearAuthSession, saveAuthSession, type TerraRunSession, useAuthSession } from "@/hooks/use-auth-session";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
 export function AuthControls() {
   const [open, setOpen] = useState(false); const [username, setUsername] = useState(""); const [password, setPassword] = useState("");
-  const [creating, setCreating] = useState(false); const [message, setMessage] = useState(""); const { session } = useAuthSession();
+  const [creating, setCreating] = useState(false); const [message, setMessage] = useState(""); const [mounted, setMounted] = useState(false); const { session } = useAuthSession();
+  useEffect(() => setMounted(true), []);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!API_BASE_URL) return setMessage("Account service is unavailable. Please try again shortly.");
@@ -21,5 +23,6 @@ export function AuthControls() {
     setOpen(false); setPassword(""); setMessage("");
   }
   if (session) return <button className="profile-dot" onClick={clearAuthSession} title="Sign out">●</button>;
-  return <><button className="join-button" onClick={() => setOpen(true)}>Join the run <span>→</span></button>{open && <div className="auth-scrim" role="dialog" aria-modal="true"><form className="auth-sheet" onSubmit={submit}><button type="button" className="close" onClick={() => setOpen(false)}>×</button><span className="tiny-icon">✦</span><p className="kicker">YOUR RUNNER NAME</p><h2>{creating ? "Pick your kit." : "Welcome back."}</h2><p>One tiny account. Then the city is yours.</p><input aria-label="Username" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="username" autoComplete="username" required /><input aria-label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="password" autoComplete={creating ? "new-password" : "current-password"} minLength={6} required /><button className="primary-action" type="submit">{creating ? "Start claiming" : "Enter TerraRun"} <span>→</span></button><button className="switch-auth" type="button" onClick={() => { setCreating(!creating); setMessage(""); }}>{creating ? "Already running? Sign in" : "New here? Create a runner"}</button>{message && <small className="auth-message">{message}</small>}</form></div>}</>;
+  const sheet = <div className="auth-scrim" role="dialog" aria-modal="true"><form className="auth-sheet" onSubmit={submit}><button type="button" className="close" onClick={() => setOpen(false)}>×</button><span className="tiny-icon">✦</span><p className="kicker">YOUR RUNNER NAME</p><h2>{creating ? "Pick your kit." : "Welcome back."}</h2><p>One tiny account. Then the city is yours.</p><input aria-label="Username" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="username" autoComplete="username" required /><input aria-label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="password" autoComplete={creating ? "new-password" : "current-password"} minLength={6} required /><button className="primary-action" type="submit">{creating ? "Start claiming" : "Enter TerraRun"} <span>→</span></button><button className="switch-auth" type="button" onClick={() => { setCreating(!creating); setMessage(""); }}>{creating ? "Already running? Sign in" : "New here? Create a runner"}</button>{message && <small className="auth-message">{message}</small>}</form></div>;
+  return <><button className="join-button" onClick={() => setOpen(true)}>Join the run <span>→</span></button>{open && mounted && createPortal(sheet, document.body)}</>;
 }
