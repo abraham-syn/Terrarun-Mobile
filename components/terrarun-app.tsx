@@ -119,7 +119,7 @@ export function TerraRunApp() {
   return (
     <main className="game-shell">
       <section className="game-world" aria-label="TerraRun game map">
-        <TerritoryMap location={location} path={run.path} tiles={tiles} runnerName={session?.user.username ?? "Scout"} />
+        <TerritoryMap location={location} path={run.path} tiles={tiles} runnerName={session?.user.username ?? "Scout"} currentUserId={session?.user.id} />
         <div className="map-vignette" aria-hidden="true" />
 
         <header className="game-hud">
