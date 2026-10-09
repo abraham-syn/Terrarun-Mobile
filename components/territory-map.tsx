@@ -21,6 +21,7 @@ const tileFeature = (tile: TerritoryTile, currentUserId?: string) => { const [la
 
 export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner", currentUserId, onRivalSelect }: { location: GeolocationPosition | null; path: Coordinate[]; tiles?: TerritoryTile[]; runnerName?: string; currentUserId?: string; onRivalSelect?: (rival: MapRival) => void }) {
   const mapRef = useRef<MapRef>(null);
+  const introStarted = useRef(false);
   const longitude = location?.coords.longitude ?? 3.3792;
   const latitude = location?.coords.latitude ?? 6.5244;
   const route = {
@@ -45,11 +46,21 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
     if (location) mapRef.current?.easeTo({ center: [longitude, latitude], zoom: 17.2, pitch: 48, bearing: -18, duration: 900 });
   }, [latitude, location, longitude]);
 
+  const launchCinematicIntro = () => {
+    if (introStarted.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const map = mapRef.current;
+    if (!map) return;
+    introStarted.current = true;
+    map.jumpTo({ center: [longitude, latitude], zoom: 12.6, pitch: 58, bearing: -34 });
+    window.setTimeout(() => map.easeTo({ center: [longitude, latitude], zoom: 15.4, pitch: 48, bearing: -18, duration: 2_200 }), 120);
+  };
+
   return (
     <MapView
       ref={mapRef}
       initialViewState={{ longitude, latitude, zoom: 15.4, pitch: 48, bearing: -18 }}
       mapStyle={process.env.NEXT_PUBLIC_MAP_STYLE_URL ?? "https://tiles.openfreemap.org/styles/liberty"}
+      onLoad={launchCinematicIntro}
     >
       {tiles.length > 0 && <Source id="territory" type="geojson" data={{ type: "FeatureCollection", features: tiles.map((tile) => tileFeature(tile, currentUserId)) }}><Layer {...territoryLayer} /><Layer {...territoryOutlineLayer} /></Source>}
       {path.length > 1 && <Source id="route" type="geojson" data={route}><Layer {...routeLayer} /><Layer {...routeCoreLayer} /></Source>}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { AuthControls } from "@/components/auth-controls";
 import { ClaimSparkle } from "@/components/claim-sparkle";
 import { CityPulse, type GameNotice } from "@/components/city-pulse";
@@ -15,6 +16,11 @@ const tips = [
   "Recovery is part of the streak.",
   "Water first, then the extra block.",
 ];
+const splashLessons = [
+  { icon: "①", title: "Move to paint your path.", body: "Every honest step traces a trail through the city." },
+  { icon: "②", title: "Close a loop. Claim inside it.", body: "Run a circle to turn the blocks inside into your territory." },
+  { icon: "③", title: "Defend your colour together.", body: "Climb the board, join a squad, and protect what you earn." },
+];
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 const formatDuration = (seconds: number) =>
@@ -26,6 +32,7 @@ export function TerraRunApp() {
   const [tiles, setTiles] = useState<TerritoryTile[]>([]);
   const [tip, setTip] = useState(tips[0]);
   const [loading, setLoading] = useState(true);
+  const [splashStep, setSplashStep] = useState(0);
   const [questProgress, setQuestProgress] = useState(0);
   const [cityRank, setCityRank] = useState<number | null>(null);
   const [selectedRival, setSelectedRival] = useState<MapRival | null>(null);
@@ -113,10 +120,14 @@ export function TerraRunApp() {
   }, [refreshTerritory]);
 
   useEffect(() => {
-    locateMe();
-    const splashTimer = window.setTimeout(() => setLoading(false), 650);
+    const lessonTimers = [650, 1300].map((delay, index) => window.setTimeout(() => setSplashStep(index + 1), delay));
+    const splashTimer = window.setTimeout(() => {
+      setLoading(false);
+      locateMe();
+    }, 2_000);
     const tipTimer = window.setTimeout(() => setTip(tips[1]), 1300);
     return () => {
+      lessonTimers.forEach(window.clearTimeout);
       window.clearTimeout(splashTimer);
       window.clearTimeout(tipTimer);
     };
@@ -135,12 +146,18 @@ export function TerraRunApp() {
   const distance = useMemo(() => (run.distanceMeters / 1000).toFixed(2), [run.distanceMeters]);
 
   if (loading) {
+    const lesson = splashLessons[splashStep];
     return (
       <main className="game-splash">
         <div className="splash-orb">✦</div>
-        <p className="kicker">TERRARUN / CLAIM THE CITY</p>
-        <h1>Loading the city…</h1>
-        <div className="loading-track"><span /></div>
+        <section className="splash-lesson" aria-live="polite">
+          <span className="splash-lesson__number">{lesson.icon}</span>
+          <p className="kicker">HOW TERRARUN WORKS · {splashStep + 1}/3</p>
+          <h1>{lesson.title}</h1>
+          <p>{lesson.body}</p>
+        </section>
+        <div className="loading-track" aria-label="Preparing city map"><span style={{ width: `${(splashStep + 1) / splashLessons.length * 100}%` }} /></div>
+        <small className="splash-status">Surveying the city board…</small>
       </main>
     );
   }
@@ -152,7 +169,7 @@ export function TerraRunApp() {
         <div className="map-vignette" aria-hidden="true" />
 
         <header className="game-hud">
-          <a className="wordmark" href="/">terra<span>run</span></a>
+          <Link className="wordmark" href="/">terra<span>run</span></Link>
           <div className="hud-actions">
             <span className="xp-chip">✦ {questProgress * 40}<small> XP</small></span>
             <RunnerAvatar seed={session?.user.username ?? "terrarun-runner"} size={38} />

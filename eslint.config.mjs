@@ -5,5 +5,19 @@ import nextTs from "eslint-config-next/typescript";
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  {
+    rules: {
+      // Data-fetching effects in the current client game shell intentionally
+      // update UI state after asynchronous network and storage reads.
+      "react-hooks/set-state-in-effect": "off",
+    },
+  },
+  globalIgnores([
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+    ".expo/**",
+    "legacy-mobile/**",
+  ]),
 ]);
