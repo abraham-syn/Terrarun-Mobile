@@ -13,11 +13,11 @@ export type RunState = {
   enclosed: number;
 };
 
-type TrackerOptions = { accessToken?: string; onTerritoryChange?: () => void };
+type TrackerOptions = { accessToken?: string; onTerritoryChange?: () => void; onTerritoryEvent?: (event: { claimed: number; enclosed: number }) => void };
 const initialState: RunState = { isRunning: false, durationSeconds: 0, distanceMeters: 0, path: [], error: null, claimed: 0, enclosed: 0 };
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
 
-export function useRunTracker({ accessToken, onTerritoryChange }: TrackerOptions = {}) {
+export function useRunTracker({ accessToken, onTerritoryChange, onTerritoryEvent }: TrackerOptions = {}) {
   const [run, setRun] = useState<RunState>(initialState);
   const watchId = useRef<number | null>(null);
   const timerId = useRef<number | null>(null);
@@ -63,9 +63,10 @@ export function useRunTracker({ accessToken, onTerritoryChange }: TrackerOptions
     const result = await response.json() as { claimed?: number; enclosed?: number };
     if (result.claimed || result.enclosed) {
       setRun((current) => ({ ...current, claimed: current.claimed + (result.claimed ?? 0), enclosed: current.enclosed + (result.enclosed ?? 0) }));
+      onTerritoryEvent?.({ claimed: result.claimed ?? 0, enclosed: result.enclosed ?? 0 });
       onTerritoryChange?.();
     }
-  }, [onTerritoryChange]);
+  }, [onTerritoryChange, onTerritoryEvent]);
 
   const start = useCallback(async () => {
     if (!tokenRef.current) {

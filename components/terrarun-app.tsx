@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthControls } from "@/components/auth-controls";
 import { ClaimSparkle } from "@/components/claim-sparkle";
+import { CityPulse, type GameNotice } from "@/components/city-pulse";
 import { GameHub } from "@/components/game-hub";
 import { RunnerAvatar } from "@/components/runner-avatar";
-import { TerritoryMap, type TerritoryTile } from "@/components/territory-map";
+import { TerritoryMap, type MapRival, type TerritoryTile } from "@/components/territory-map";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { useRunTracker } from "@/hooks/use-run-tracker";
 
@@ -27,6 +28,8 @@ export function TerraRunApp() {
   const [loading, setLoading] = useState(true);
   const [questProgress, setQuestProgress] = useState(0);
   const [cityRank, setCityRank] = useState<number | null>(null);
+  const [selectedRival, setSelectedRival] = useState<MapRival | null>(null);
+  const [celebration, setCelebration] = useState<GameNotice | null>(null);
   const { session } = useAuthSession();
 
   const refreshTerritory = useCallback(async (position: GeolocationPosition) => {
@@ -64,7 +67,33 @@ export function TerraRunApp() {
   const { run, start, stop } = useRunTracker({
     accessToken: session?.access_token,
     onTerritoryChange: () => { if (location) void refreshTerritory(location); void refreshGame(); },
+    onTerritoryEvent: ({ claimed, enclosed }) => setCelebration({
+      id: `run-${Date.now()}`,
+      title: enclosed ? "LOOP SEALED!" : claimed > 1 ? "TERRITORY COMBO!" : "BLOCK CLAIMED!",
+      body: enclosed ? `${enclosed} enclosed blocks are now in your colour.` : claimed > 1 ? `${claimed} fresh blocks joined your violet zone.` : "First steps become first territory.",
+      tone: enclosed ? "prize" : "claim",
+      xp: enclosed * 20 + claimed * 10,
+    }),
   });
+
+  const signalRival = useCallback(async (kind: "HYPE" | "CHALLENGE" | "DEFEND") => {
+    if (!selectedRival) return;
+    if (!session || !API_BASE_URL) {
+      setCelebration({ id: `join-${Date.now()}`, title: "BUILD YOUR RUNNER", body: "Create a runner before you can ping the city.", tone: "challenge" });
+      return;
+    }
+    const response = await fetch(`${API_BASE_URL}/api/game/signals`, {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ target_user_id: selectedRival.id, kind }),
+    });
+    setCelebration({
+      id: `signal-${Date.now()}`,
+      title: response.ok ? kind === "HYPE" ? "GOOD ENERGY SENT" : kind === "CHALLENGE" ? "CHALLENGE THROWN" : "TERRITORY WARNED" : "PING MISSED",
+      body: response.ok ? kind === "HYPE" ? `${selectedRival.username} got your thumbs-up.` : kind === "CHALLENGE" ? `${selectedRival.username} knows you are coming.` : `${selectedRival.username} has been warned to stay off your colour.` : "Try that move again in a moment.",
+      tone: kind === "HYPE" ? "prize" : "challenge",
+    });
+    if (response.ok) setSelectedRival(null);
+  }, [selectedRival, session]);
 
   const locateMe = useCallback(() => {
     if (!navigator.geolocation) {
@@ -119,7 +148,7 @@ export function TerraRunApp() {
   return (
     <main className="game-shell">
       <section className="game-world" aria-label="TerraRun game map">
-        <TerritoryMap location={location} path={run.path} tiles={tiles} runnerName={session?.user.username ?? "Scout"} currentUserId={session?.user.id} />
+        <TerritoryMap location={location} path={run.path} tiles={tiles} runnerName={session?.user.username ?? "Scout"} currentUserId={session?.user.id} onRivalSelect={setSelectedRival} />
         <div className="map-vignette" aria-hidden="true" />
 
         <header className="game-hud">
@@ -156,8 +185,15 @@ export function TerraRunApp() {
         </section>
         {run.error && <p className="run-error">{run.error}</p>}
         <div className="smart-tip">✦ {tip}</div>
+        {selectedRival && <aside className="rival-card" aria-label={`${selectedRival.username} actions`}>
+          <button className="rival-card__close" onClick={() => setSelectedRival(null)} aria-label="Close runner actions">×</button>
+          <RunnerAvatar seed={selectedRival.username} size={48} />
+          <div><p>RIVAL RUNNER</p><h2>{selectedRival.username}</h2><small>Holding a {selectedRival.strength}% strong block nearby</small></div>
+          <div className="rival-card__actions"><button onClick={() => void signalRival("HYPE")}>👏 Hype</button><button onClick={() => void signalRival("CHALLENGE")}>⚡ I&apos;m coming</button><button onClick={() => void signalRival("DEFEND")}>🛡 Back off</button></div>
+        </aside>}
+        <CityPulse accessToken={session?.access_token} notice={celebration} onDismiss={() => setCelebration(null)} />
+        <GameHub accessToken={session?.access_token} />
       </section>
-      <GameHub accessToken={session?.access_token} />
     </main>
   );
 }
