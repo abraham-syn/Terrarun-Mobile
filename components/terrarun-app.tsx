@@ -21,6 +21,7 @@ const formatDuration = (seconds: number) =>
 
 export function TerraRunApp() {
   const [location, setLocation] = useState<GeolocationPosition | null>(null);
+  const [locationState, setLocationState] = useState<"finding" | "ready" | "blocked" | "idle">("finding");
   const [tiles, setTiles] = useState<TerritoryTile[]>([]);
   const [tip, setTip] = useState(tips[0]);
   const [loading, setLoading] = useState(true);
@@ -65,22 +66,32 @@ export function TerraRunApp() {
     onTerritoryChange: () => { if (location) void refreshTerritory(location); void refreshGame(); },
   });
 
-  useEffect(() => {
-    const onLocation = (position: GeolocationPosition) => {
+  const locateMe = useCallback(() => {
+    if (!navigator.geolocation) {
+      setLocationState("blocked");
+      return;
+    }
+    setLocationState("finding");
+    navigator.geolocation.getCurrentPosition((position) => {
       setLocation(position);
+      setLocationState("ready");
       void refreshTerritory(position);
-    };
-
-    navigator.geolocation?.getCurrentPosition(onLocation, () => undefined, {
+    }, () => setLocationState("blocked"), {
       enableHighAccuracy: true,
+      maximumAge: 10_000,
+      timeout: 12_000,
     });
+  }, [refreshTerritory]);
+
+  useEffect(() => {
+    locateMe();
     const splashTimer = window.setTimeout(() => setLoading(false), 650);
     const tipTimer = window.setTimeout(() => setTip(tips[1]), 1300);
     return () => {
       window.clearTimeout(splashTimer);
       window.clearTimeout(tipTimer);
     };
-  }, [refreshTerritory]);
+  }, [locateMe]);
 
   // Deliberately depend on the current location: this avoids polling with the
   // initial null value after permission has been granted.
@@ -94,77 +105,57 @@ export function TerraRunApp() {
 
   const distance = useMemo(() => (run.distanceMeters / 1000).toFixed(2), [run.distanceMeters]);
 
-  const locateMe = () => {
-    navigator.geolocation?.getCurrentPosition(
-      (position) => {
-        setLocation(position);
-        void refreshTerritory(position);
-      },
-      () => undefined,
-      { enableHighAccuracy: true },
-    );
-  };
-
   if (loading) {
     return (
-      <main className="splash">
-        <div className="splash-mark">T</div>
-        <p>Finding your next block…</p>
+      <main className="game-splash">
+        <div className="splash-orb">✦</div>
+        <p className="kicker">TERRARUN / LAGOS ISLAND</p>
+        <h1>Loading the city…</h1>
+        <div className="loading-track"><span /></div>
       </main>
     );
   }
 
   return (
-    <main className="app-shell">
-      <header>
-        <a className="wordmark" href="/">terra<span>run</span></a>
-        <div className="header-right">
-          <span className="streak">🔥 4 day spark</span>
-          <RunnerAvatar seed={session?.user.username ?? "terrarun-runner"} size={34} />
-          <AuthControls />
-        </div>
-      </header>
+    <main className="game-shell">
+      <section className="game-world" aria-label="TerraRun game map">
+        <TerritoryMap location={location} path={run.path} tiles={tiles} runnerName={session?.user.username ?? "Scout"} />
+        <div className="map-vignette" aria-hidden="true" />
 
-      <section className="map-stage">
-        <TerritoryMap location={location} path={run.path} tiles={tiles} />
-        <div className="map-top">
-          <span className="city-pill">⌖ Lagos Island</span>
-          <button className="locate" onClick={locateMe} aria-label="Locate me">◎</button>
-        </div>
-        <div className="claim-bubble">
-          <span className="orb">✦</span>
-          <div>
-            <b>{Math.max(0, 3 - questProgress)} blocks left</b>
-            <small>{session ? "to complete today’s claim quest" : "create a runner to start claiming"}</small>
+        <header className="game-hud">
+          <a className="wordmark" href="/">terra<span>run</span></a>
+          <div className="hud-actions">
+            <span className="xp-chip">✦ {questProgress * 40}<small> XP</small></span>
+            <RunnerAvatar seed={session?.user.username ?? "terrarun-runner"} size={38} />
+            <AuthControls />
           </div>
+        </header>
+
+        <aside className="mission-hud">
+          <div className="mission-hud__eyebrow"><span className="pulse-dot" /> LIVE CITY QUEST</div>
+          <h1>{location ? "Paint your path." : "Find your flag."}</h1>
+          <p>{location ? `${Math.max(0, 3 - questProgress)} blocks until today’s reward.` : "Enable precise location to enter the map."}</p>
+          <div className="mission-hud__progress"><span style={{ width: `${Math.min(100, questProgress / 3 * 100)}%` }} /></div>
+          <small>{questProgress}/3 claimed · +120 XP</small>
           <ClaimSparkle active={run.isRunning} />
-        </div>
-        <div className="run-dock">
-          <div className="run-stat"><b>{distance}</b><span>km</span></div>
-          <div className="run-stat">
-            <b>{run.isRunning ? formatDuration(run.durationSeconds) : "Ready"}</b>
-            <span>{run.isRunning ? "elapsed" : "to explore"}</span>
+        </aside>
+
+        <div className="map-controls">
+          <button className="round-control" onClick={locateMe} aria-label="Find my location">◎</button>
+          <div className={`gps-pill gps-pill--${locationState}`}>
+            <span /> {locationState === "ready" ? "GPS locked" : locationState === "blocked" ? "Tap to enable GPS" : "Finding GPS"}
           </div>
-          <button className={run.isRunning ? "finish-run" : "start-run"} onClick={() => void (run.isRunning ? stop() : start())}>
-            {run.isRunning ? "Finish run" : "Start a run"}<span>→</span>
-          </button>
         </div>
+
+        <section className="run-console" aria-label="Run controls">
+          <div className="run-console__metric"><b>{distance}</b><span>KM CLAIMED</span></div>
+          <div className="run-console__metric"><b>{run.isRunning ? formatDuration(run.durationSeconds) : cityRank ? `#${cityRank}` : "—"}</b><span>{run.isRunning ? "ON THE MOVE" : "CITY RANK"}</span></div>
+          <button className={run.isRunning ? "finish-run" : "start-run"} onClick={() => void (run.isRunning ? stop() : start())}>
+            <span className="run-button-icon">{run.isRunning ? "■" : "▶"}</span>{run.isRunning ? "Bank territory" : "Begin a run"}
+          </button>
+        </section>
         {run.error && <p className="run-error">{run.error}</p>}
-      </section>
-
-      <section className="mission-row">
-        <article className="mission-card">
-          <div className="mission-icon">⚡</div>
-          <div><p className="kicker">TODAY’S QUEST</p><h2>Scout 3 new blocks</h2><p>+120 XP · Sunset Trail ribbon</p></div>
-          <span className="progress">{questProgress}/3</span>
-        </article>
-        <article className="mini-card"><p className="kicker">CITY RANK</p><h2>{cityRank ? `#${cityRank}` : "—"} <span>✦</span></h2><p>{session ? "Every block moves you up." : "Join to enter the city board."}</p></article>
-        <article className="mini-card tip"><p className="kicker">RUN SMART</p><h2>{tip}</h2></article>
-      </section>
-
-      <section className="feed">
-        <div><p className="kicker">NEIGHBOURHOOD PULSE</p><h2>Good routes make good stories.</h2></div>
-        <button className="text-button">See city board →</button>
+        <div className="smart-tip">✦ {tip}</div>
       </section>
       <GameHub accessToken={session?.access_token} />
     </main>
