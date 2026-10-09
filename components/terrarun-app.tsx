@@ -214,7 +214,13 @@ export function TerraRunApp() {
         <section className="run-console" aria-label="Run controls">
           <div className="run-console__metric"><b>{distance}</b><span>KM CLAIMED</span></div>
           <div className="run-console__metric"><b>{run.isRunning ? formatDuration(run.durationSeconds) : cityRank ? `#${cityRank}` : "—"}</b><span>{run.isRunning ? "ON THE MOVE" : "CITY RANK"}</span></div>
-          <button className={run.isRunning ? "finish-run" : "start-run"} onClick={() => void (run.isRunning ? stop() : start())}>
+          <button className={run.isRunning ? "finish-run" : "start-run"} onClick={() => {
+            if (!run.isRunning && !session) {
+              window.dispatchEvent(new Event("terrarun-open-signup"));
+              return;
+            }
+            void (run.isRunning ? stop() : start());
+          }}>
             <span className="run-button-icon">{run.isRunning ? "■" : "▶"}</span>{run.isRunning ? "Bank territory" : "Begin a run"}
           </button>
         </section>
