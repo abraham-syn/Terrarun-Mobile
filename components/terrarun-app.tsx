@@ -109,7 +109,7 @@ export function TerraRunApp() {
     return (
       <main className="game-splash">
         <div className="splash-orb">✦</div>
-        <p className="kicker">TERRARUN / LAGOS ISLAND</p>
+        <p className="kicker">TERRARUN / CLAIM THE CITY</p>
         <h1>Loading the city…</h1>
         <div className="loading-track"><span /></div>
       </main>
