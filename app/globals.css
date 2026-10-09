@@ -101,6 +101,12 @@ button { -webkit-tap-highlight-color: transparent; }
 
 .auth-scrim { position: fixed; z-index: 9999; inset: 0; display: grid; place-items: start center; padding: max(18px, env(safe-area-inset-top)) 16px 18px; background: #10221970; backdrop-filter: blur(10px); overflow-y: auto; }
 .game-hud:has(.auth-scrim) { z-index: 90; }.auth-sheet { position: relative; display: grid; gap: 12px; width: min(100%, 470px); margin: 0 auto; padding: 27px; border-radius: 27px; background: #fbfff9; box-shadow: 0 22px 65px #10221763; }.auth-sheet h2{margin:0;font-size:2rem;letter-spacing:-.06em}.auth-sheet>p{margin:0 0 9px;color:var(--muted)}.auth-sheet input{border:1px solid var(--line);padding:15px 14px;border-radius:14px;outline-color:var(--violet)}.primary-action{border-radius:14px;padding:15px;color:#fff;background:var(--violet);box-shadow:0 9px 20px #6339e833}.auth-message{color:var(--muted);text-align:center}.text-button,.switch-auth{border:0;background:none;color:var(--violet);font-weight:800;cursor:pointer}.tiny-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;color:#fff;background:linear-gradient(145deg,#8b63ff,#e65bce)}
+/* The auth sheet is portaled to body. Pause the in-game HUD while it is open so
+   short phone viewports never cover a password field or the submit action. */
+body:has(.auth-scrim) .run-console,
+body:has(.auth-scrim) .game-nav,
+body:has(.auth-scrim) .city-pulse,
+body:has(.auth-scrim) .rival-card { display: none !important; }
 
 .city-pulse { position: absolute; z-index: 9; right: clamp(18px, 4vw, 48px); bottom: 185px; display: flex; align-items: center; gap: 10px; width: min(360px, calc(100% - 36px)); padding: 12px; border: 2px solid #fff; border-radius: 20px; color: #fff; background: #312061ed; box-shadow: 0 16px 38px #19103454; backdrop-filter: blur(16px); animation: prize-in .42s cubic-bezier(.2,1.3,.4,1); }
 .city-pulse--prize { background: linear-gradient(125deg, #6b3cf1, #a65fef); }.city-pulse--claim { background: linear-gradient(125deg, #1d5c80, #3c96c3); }.city-pulse--warning { background: linear-gradient(125deg, #8b243b, #e15462); }.city-pulse--challenge { background: linear-gradient(125deg, #c65a1b, #f59e35); }

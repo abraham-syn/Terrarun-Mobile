@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import Map, { Marker, Source, Layer } from "react-map-gl/maplibre";
+import MapView, { Marker, Source, Layer } from "react-map-gl/maplibre";
 import type { LayerProps } from "react-map-gl/maplibre";
 import type { MapRef } from "react-map-gl/maplibre";
 import type { Coordinate } from "@/lib/distance";
@@ -46,7 +46,7 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
   }, [latitude, location, longitude]);
 
   return (
-    <Map
+    <MapView
       ref={mapRef}
       initialViewState={{ longitude, latitude, zoom: 15.4, pitch: 48, bearing: -18 }}
       mapStyle={process.env.NEXT_PUBLIC_MAP_STYLE_URL ?? "https://tiles.openfreemap.org/styles/liberty"}
@@ -61,6 +61,6 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
           <div className="player-pin__label"><b>{runnerName}</b><small>You are here · ±{Math.round(location.coords.accuracy)}m</small></div>
         </div>
       </Marker>}
-    </Map>
+    </MapView>
   );
 }
