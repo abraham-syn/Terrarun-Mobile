@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AuthControls } from "@/components/auth-controls";
 import { ClaimSparkle } from "@/components/claim-sparkle";
@@ -37,6 +37,8 @@ export function TerraRunApp() {
   const [cityRank, setCityRank] = useState<number | null>(null);
   const [selectedRival, setSelectedRival] = useState<MapRival | null>(null);
   const [celebration, setCelebration] = useState<GameNotice | null>(null);
+  const locationWatchId = useRef<number | null>(null);
+  const locationRef = useRef<GeolocationPosition | null>(null);
   const { session } = useAuthSession();
 
   const refreshTerritory = useCallback(async (position: GeolocationPosition) => {
@@ -73,6 +75,7 @@ export function TerraRunApp() {
 
   const { run, start, stop } = useRunTracker({
     accessToken: session?.access_token,
+    onPosition: setLocation,
     onTerritoryChange: () => { if (location) void refreshTerritory(location); void refreshGame(); },
     onTerritoryEvent: ({ claimed, enclosed }) => setCelebration({
       id: `run-${Date.now()}`,
@@ -108,15 +111,21 @@ export function TerraRunApp() {
       return;
     }
     setLocationState("finding");
-    navigator.geolocation.getCurrentPosition((position) => {
+    const updateLocation = (position: GeolocationPosition) => {
       setLocation(position);
       setLocationState("ready");
-      void refreshTerritory(position);
-    }, () => setLocationState("blocked"), {
+    };
+    const onLocationError = () => setLocationState("blocked");
+    const options = {
       enableHighAccuracy: true,
       maximumAge: 10_000,
       timeout: 12_000,
-    });
+    };
+    navigator.geolocation.getCurrentPosition((position) => {
+      updateLocation(position);
+      void refreshTerritory(position);
+      if (locationWatchId.current === null) locationWatchId.current = navigator.geolocation.watchPosition(updateLocation, onLocationError, options);
+    }, onLocationError, options);
   }, [refreshTerritory]);
 
   useEffect(() => {
@@ -133,13 +142,22 @@ export function TerraRunApp() {
     };
   }, [locateMe]);
 
-  // Deliberately depend on the current location: this avoids polling with the
-  // initial null value after permission has been granted.
   useEffect(() => {
-    if (!location) return;
-    const poller = window.setInterval(() => void refreshTerritory(location), 5_000);
+    locationRef.current = location;
+  }, [location]);
+
+  // Read the latest position through a ref, instead of capturing the original
+  // null position in this timer's closure.
+  useEffect(() => {
+    const poller = window.setInterval(() => {
+      if (locationRef.current) void refreshTerritory(locationRef.current);
+    }, 5_000);
     return () => window.clearInterval(poller);
-  }, [location, refreshTerritory]);
+  }, [refreshTerritory]);
+
+  useEffect(() => () => {
+    if (locationWatchId.current !== null) navigator.geolocation.clearWatch(locationWatchId.current);
+  }, []);
 
   useEffect(() => { void refreshGame(); }, [refreshGame]);
 

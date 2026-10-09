@@ -13,15 +13,16 @@ export type RunState = {
   enclosed: number;
 };
 
-type TrackerOptions = { accessToken?: string; onTerritoryChange?: () => void; onTerritoryEvent?: (event: { claimed: number; enclosed: number }) => void };
+type TrackerOptions = { accessToken?: string; onPosition?: (position: GeolocationPosition) => void; onTerritoryChange?: () => void; onTerritoryEvent?: (event: { claimed: number; enclosed: number }) => void };
 const initialState: RunState = { isRunning: false, durationSeconds: 0, distanceMeters: 0, path: [], error: null, claimed: 0, enclosed: 0 };
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
 
-export function useRunTracker({ accessToken, onTerritoryChange, onTerritoryEvent }: TrackerOptions = {}) {
+export function useRunTracker({ accessToken, onPosition, onTerritoryChange, onTerritoryEvent }: TrackerOptions = {}) {
   const [run, setRun] = useState<RunState>(initialState);
   const watchId = useRef<number | null>(null);
   const timerId = useRef<number | null>(null);
   const runId = useRef<string | null>(null);
+  const lastPoint = useRef<Coordinate | null>(null);
   const tokenRef = useRef(accessToken);
   tokenRef.current = accessToken;
 
@@ -37,6 +38,7 @@ export function useRunTracker({ accessToken, onTerritoryChange, onTerritoryEvent
     const currentRunId = runId.current;
     finishLocalRun();
     runId.current = null;
+    lastPoint.current = null;
     if (currentRunId && apiBaseUrl && tokenRef.current) {
       try {
         await fetch(`${apiBaseUrl}/api/runs/${currentRunId}/stop`, { method: "POST", headers: { Authorization: `Bearer ${tokenRef.current}` } });
@@ -85,17 +87,18 @@ export function useRunTracker({ accessToken, onTerritoryChange, onTerritoryEvent
       const response = await fetch(`${apiBaseUrl}/api/runs/start`, { method: "POST", headers: { Authorization: `Bearer ${tokenRef.current}` } });
       if (!response.ok) throw new Error("Could not start a verified run.");
       runId.current = (await response.json() as { id: string }).id;
+      lastPoint.current = null;
       setRun({ ...initialState, isRunning: true });
       timerId.current = window.setInterval(() => setRun((current) => current.isRunning ? { ...current, durationSeconds: current.durationSeconds + 1 } : current), 1000);
       watchId.current = navigator.geolocation.watchPosition(
         (position) => {
           const next: Coordinate = { latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy, timestamp: position.timestamp };
-          setRun((current) => {
-            const previous = current.path.at(-1);
-            if (previous && !isPlausibleSegment(previous, next)) return current;
-            void sendLocation(position).catch((error: Error) => setRun((state) => ({ ...state, error: error.message })));
-            return { ...current, path: [...current.path, next], distanceMeters: previous ? current.distanceMeters + distanceInMeters(previous, next) : 0, error: null };
-          });
+          const previous = lastPoint.current;
+          if (previous && !isPlausibleSegment(previous, next)) return;
+          lastPoint.current = next;
+          onPosition?.(position);
+          void sendLocation(position).catch((error: Error) => setRun((state) => ({ ...state, error: error.message })));
+          setRun((current) => ({ ...current, path: [...current.path, next], distanceMeters: previous ? current.distanceMeters + distanceInMeters(previous, next) : 0, error: null }));
         },
         (error) => setRun((current) => ({ ...current, error: error.message })),
         { enableHighAccuracy: true, maximumAge: 2_000, timeout: 15_000 },
@@ -103,7 +106,7 @@ export function useRunTracker({ accessToken, onTerritoryChange, onTerritoryEvent
     } catch (error) {
       setRun((current) => ({ ...current, error: error instanceof Error ? error.message : "Could not start your run." }));
     }
-  }, [sendLocation]);
+  }, [onPosition, sendLocation]);
 
   return { run, start, stop };
 }
