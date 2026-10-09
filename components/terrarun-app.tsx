@@ -120,7 +120,7 @@ export function TerraRunApp() {
         <a className="wordmark" href="/">terra<span>run</span></a>
         <div className="header-right">
           <span className="streak">🔥 4 day spark</span>
-          <RunnerAvatar seed={session?.user.user_metadata.username ?? "terrarun-runner"} size={34} />
+          <RunnerAvatar seed={session?.user.username ?? "terrarun-runner"} size={34} />
           <AuthControls />
         </div>
       </header>
