@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AuthControls } from "@/components/auth-controls";
 import { ClaimSparkle } from "@/components/claim-sparkle";
 import { CityPulse, type GameNotice } from "@/components/city-pulse";
+import { GameKickoff } from "@/components/game-kickoff";
 import { GameHub } from "@/components/game-hub";
 import { RunnerAvatar } from "@/components/runner-avatar";
 import { TerritoryMap, type MapRival, type TerritoryTile } from "@/components/territory-map";
@@ -38,6 +39,7 @@ export function TerraRunApp() {
   const [cityRank, setCityRank] = useState<number | null>(null);
   const [selectedRival, setSelectedRival] = useState<MapRival | null>(null);
   const [celebration, setCelebration] = useState<GameNotice | null>(null);
+  const [showCityDrop, setShowCityDrop] = useState(false);
   const locationWatchId = useRef<number | null>(null);
   const locationRef = useRef<GeolocationPosition | null>(null);
   const { session } = useAuthSession();
@@ -141,6 +143,7 @@ export function TerraRunApp() {
       setLoading(false);
       trackMilestone("onboarding_completed");
       locateMe();
+      window.setTimeout(() => setShowCityDrop(true), 340);
     }, 2_000);
     const tipTimer = window.setTimeout(() => setTip(tips[1]), 1300);
     return () => {
@@ -195,18 +198,18 @@ export function TerraRunApp() {
         <div className="map-vignette" aria-hidden="true" />
 
         <header className="game-hud">
-          <Link className="wordmark" href="/">terra<span>run</span></Link>
+          <Link className="wordmark" href="/"><span className="wordmark__mark">✦</span>terra<span>run</span></Link>
           <div className="hud-actions">
-            <span className="xp-chip">✦ {questProgress * 40}<small> XP</small></span>
+            <span className="xp-chip"><b>LVL 01</b> ✦ {questProgress * 40}<small> XP</small></span>
             <RunnerAvatar seed={session?.user.username ?? "terrarun-runner"} size={38} />
             <AuthControls />
           </div>
         </header>
 
         <aside className="mission-hud">
-          <div className="mission-hud__eyebrow"><span className="pulse-dot" /> LIVE CITY QUEST</div>
-          <h1>{location ? "Paint your path." : "Find your flag."}</h1>
-          <p>{location ? `${Math.max(0, 3 - questProgress)} blocks until today’s reward.` : "Enable precise location to enter the map."}</p>
+          <div className="mission-hud__eyebrow"><span className="pulse-dot" /> DAILY CITY DROP <b>+120 XP</b></div>
+          <h1>{location ? "Paint. Loop. Own." : "Find your flag."}</h1>
+          <p>{location ? `${Math.max(0, 3 - questProgress)} blocks until your claim crate unlocks.` : "Enable precise location to enter the map."}</p>
           <div className="mission-hud__progress"><span style={{ width: `${Math.min(100, questProgress / 3 * 100)}%` }} /></div>
           <small>{questProgress}/3 claimed · +120 XP</small>
           <ClaimSparkle active={run.isRunning} />
@@ -218,6 +221,12 @@ export function TerraRunApp() {
             <span /> {locationState === "ready" ? "GPS locked" : locationState === "blocked" ? "Tap to enable GPS" : "Finding GPS"}
           </div>
         </div>
+
+        <aside className="city-heat" aria-label="Live city activity">
+          <span className="city-heat__bolt">⚡</span>
+          <p><b>YABA IS HEATING UP</b><small>84 blocks changed colour this week</small></p>
+          <span className="city-heat__live">LIVE</span>
+        </aside>
 
         <section className="run-console" aria-label="Run controls">
           <div className="run-console__metric"><b>{distance}</b><span>KM CLAIMED</span></div>
@@ -241,6 +250,16 @@ export function TerraRunApp() {
           <div className="rival-card__actions"><button onClick={() => void signalRival("HYPE")}>👏 Hype</button><button onClick={() => void signalRival("CHALLENGE")}>⚡ I&apos;m coming</button><button onClick={() => void signalRival("DEFEND")}>🛡 Back off</button></div>
         </aside>}
         <CityPulse accessToken={session?.access_token} notice={celebration} onDismiss={() => setCelebration(null)} />
+        {showCityDrop && <GameKickoff
+          runnerName={session?.user.username ?? "scout"}
+          rank={cityRank}
+          onDismiss={() => setShowCityDrop(false)}
+          onPlay={() => {
+            setShowCityDrop(false);
+            if (!session) window.dispatchEvent(new Event("terrarun-open-signup"));
+            else if (!run.isRunning) void start();
+          }}
+        />}
         <GameHub accessToken={session?.access_token} onSquadInteraction={() => trackMilestone("first_squad_interaction")} />
       </section>
     </main>
