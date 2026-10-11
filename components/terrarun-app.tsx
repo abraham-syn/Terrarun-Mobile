@@ -207,9 +207,9 @@ export function TerraRunApp() {
         </header>
 
         <aside className="mission-hud">
-          <div className="mission-hud__eyebrow"><span className="pulse-dot" /> DAILY CITY DROP <b>+120 XP</b></div>
-          <h1>{location ? "Paint. Loop. Own." : "Find your flag."}</h1>
-          <p>{location ? `${Math.max(0, 3 - questProgress)} blocks until your claim crate unlocks.` : "Enable precise location to enter the map."}</p>
+          <div className="mission-hud__eyebrow"><span className="pulse-dot" /> TODAY&apos;S GOAL <b>+120 XP</b></div>
+          <h1>{location ? "Claim 3 blocks." : "Find yourself."}</h1>
+          <p>{location ? `${Math.max(0, 3 - questProgress)} more to go.` : "Turn on location."}</p>
           <div className="mission-hud__progress"><span style={{ width: `${Math.min(100, questProgress / 3 * 100)}%` }} /></div>
           <small>{questProgress}/3 claimed · +120 XP</small>
           <ClaimSparkle active={run.isRunning} />
@@ -222,12 +222,6 @@ export function TerraRunApp() {
           </div>
         </div>
 
-        <aside className="city-heat" aria-label="Live city activity">
-          <span className="city-heat__bolt">⚡</span>
-          <p><b>YABA IS HEATING UP</b><small>84 blocks changed colour this week</small></p>
-          <span className="city-heat__live">LIVE</span>
-        </aside>
-
         <section className="run-console" aria-label="Run controls">
           <div className="run-console__metric"><b>{distance}</b><span>KM CLAIMED</span></div>
           <div className="run-console__metric"><b>{run.isRunning ? formatDuration(run.durationSeconds) : cityRank ? `#${cityRank}` : "—"}</b><span>{run.isRunning ? "ON THE MOVE" : "CITY RANK"}</span></div>
@@ -238,7 +232,7 @@ export function TerraRunApp() {
             }
             void (run.isRunning ? stop() : start());
           }}>
-            <span className="run-button-icon">{run.isRunning ? "■" : "▶"}</span>{run.isRunning ? "Bank territory" : "Begin a run"}
+            <span className="run-button-icon">{run.isRunning ? "■" : "▶"}</span>{run.isRunning ? "Finish" : "Start"}
           </button>
         </section>
         {run.error && <p className="run-error">{run.error}</p>}
@@ -251,7 +245,6 @@ export function TerraRunApp() {
         </aside>}
         <CityPulse accessToken={session?.access_token} notice={celebration} onDismiss={() => setCelebration(null)} />
         {showCityDrop && <GameKickoff
-          runnerName={session?.user.username ?? "scout"}
           rank={cityRank}
           onDismiss={() => setShowCityDrop(false)}
           onPlay={() => {
