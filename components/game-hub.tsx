@@ -20,7 +20,7 @@ type City = {
   receipts: Array<{ type: string; title: string; body: string }>; privacy: string;
 };
 const api = process.env.NEXT_PUBLIC_API_BASE_URL;
-const headers = (token?: string) => token ? { Authorization: `Bearer ${token}` } : {};
+const headers = (token?: string): Record<string, string> => token ? { Authorization: `Bearer ${token}` } : {};
 
 async function shareClaim(city: City | null) {
   const area = city?.personal_area ?? "your area";
