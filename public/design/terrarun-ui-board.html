@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#C7FF3D" />
+    <title>TerraRun — Game UI Board v1</title>
+    <style>
+      :root {
+        --signal: #c7ff3d;
+        --ink: #171918;
+        --canvas: #f5f5ef;
+        --paper: #fff;
+        --stone: #d7d9d1;
+        --mist: #eceee7;
+        --shadow: 4px 4px 0 var(--ink);
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--canvas); color: var(--ink); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      main { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 36px 0 64px; }
+      .eyebrow, .label { margin: 0; font-size: 11px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
+      header { display: grid; gap: 20px; padding: 24px 0 36px; border-bottom: 2px solid var(--ink); }
+      h1 { max-width: 850px; margin: 0; font-size: clamp(42px, 8vw, 90px); letter-spacing: -.075em; line-height: .86; }
+      h1 span, .signal { color: var(--signal); text-shadow: 2px 2px 0 var(--ink); }
+      .intro { max-width: 570px; margin: 0; font-size: 18px; line-height: 1.45; }
+      .rule { display: inline-flex; width: fit-content; gap: 8px; align-items: center; padding: 8px 12px; background: var(--signal); border: 2px solid var(--ink); border-radius: 999px; font-size: 12px; font-weight: 900; text-transform: uppercase; }
+      section { padding: 42px 0; border-bottom: 1px solid var(--stone); }
+      h2 { margin: 0 0 16px; font-size: clamp(28px, 4vw, 44px); letter-spacing: -.05em; }
+      .board-image { display: block; width: 100%; border: 2px solid var(--ink); background: var(--paper); }
+      .caption { margin: 10px 0 0; font-size: 13px; line-height: 1.45; }
+      .tokens { display: grid; grid-template-columns: repeat(6, minmax(110px, 1fr)); gap: 10px; }
+      .token { min-height: 105px; padding: 12px; border: 2px solid var(--ink); display: flex; flex-direction: column; justify-content: space-between; font-size: 12px; font-weight: 800; }
+      .token b { font-size: 18px; letter-spacing: -.04em; }
+      .signal-token { background: var(--signal); } .ink-token { background: var(--ink); color: var(--paper); } .canvas-token { background: var(--canvas); } .paper-token { background: var(--paper); } .stone-token { background: var(--stone); } .mist-token { background: var(--mist); }
+      .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+      .panel { min-height: 260px; overflow: hidden; padding: 16px; background: var(--paper); border: 2px solid var(--ink); box-shadow: var(--shadow); }
+      .map { position: relative; height: 178px; margin-top: 14px; overflow: hidden; border: 2px solid var(--ink); background: var(--mist); }
+      .territory { position: absolute; inset: 48px 42px 20px 86px; background: var(--signal); border: 2px solid var(--ink); }
+      .trail { position: absolute; width: 145px; height: 84px; top: 52px; left: 62px; border: 6px solid var(--ink); border-left-color: transparent; transform: rotate(-13deg); }
+      .you { position: absolute; z-index: 2; right: 54px; top: 72px; display: grid; place-items: center; width: 44px; height: 44px; border: 3px solid var(--ink); border-radius: 50%; background: var(--signal); font-size: 10px; font-weight: 1000; }
+      .tag { display: inline-block; padding: 5px 7px; border: 2px solid var(--ink); background: var(--paper); font-size: 10px; font-weight: 1000; letter-spacing: .08em; }
+      .quest { display: grid; gap: 4px; padding: 16px; border: 2px solid var(--ink); background: var(--signal); }
+      .quest b { font-size: 26px; letter-spacing: -.06em; } .quest small { font-weight: 800; }
+      .action { width: 100%; margin-top: 12px; padding: 14px; border: 2px solid var(--ink); border-radius: 999px; background: var(--ink); color: var(--signal); font-size: 16px; font-weight: 1000; }
+      .event { display: grid; gap: 16px; place-items: center; min-height: 190px; padding: 20px; text-align: center; background: var(--ink); color: var(--paper); }
+      .event strong { display: grid; place-items: center; width: 92px; height: 92px; border: 3px solid var(--ink); border-radius: 50%; background: var(--signal); color: var(--ink); font-size: 25px; box-shadow: 6px 6px 0 var(--paper); }
+      .event p { margin: 0; font-weight: 900; } .event small { color: var(--signal); font-weight: 800; }
+      .leader { display: grid; gap: 8px; } .row { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 8px; padding: 10px; border: 2px solid var(--ink); font-size: 13px; font-weight: 800; } .row.you-row { background: var(--signal); } .avatar { display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper); font-size: 10px; }
+      .rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; border: 2px solid var(--ink); background: var(--ink); } .rules p { min-height: 120px; margin: 0; padding: 16px; background: var(--paper); font-size: 15px; line-height: 1.35; } .rules b { display: block; margin-bottom: 8px; font-size: 11px; letter-spacing: .1em; }
+      footer { padding-top: 32px; font-size: 13px; line-height: 1.45; } footer a { color: var(--ink); font-weight: 800; }
+      @media (max-width: 760px) { main { width: min(100% - 24px, 1180px); padding-top: 18px; } .tokens { grid-template-columns: repeat(2, 1fr); } .grid, .rules { grid-template-columns: 1fr; } .panel { min-height: auto; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">TerraRun · game system v1</p>
+        <h1>Move. Make a loop.<br /><span>Own the city.</span></h1>
+        <p class="intro">A flat, one-colour visual language for a city-claiming running game. Strong map feedback, simple words, zero dashboard energy.</p>
+        <span class="rule">Signal Lime + Ink · no gradients</span>
+      </header>
+
+      <section>
+        <p class="label">Visual north star</p>
+        <h2>A city board you can take personally.</h2>
+        <img class="board-image" src="./terrarun-game-ui-board-v1.png" alt="TerraRun game visual direction with lime territory cells, city map, runner, loot and leaderboard" />
+        <p class="caption">Reference mood: tactile city tiles, clear ownership, short reward bursts and a player who always knows where to move next. This is direction—not a screen to copy literally.</p>
+      </section>
+
+      <section>
+        <p class="label">The only palette</p>
+        <h2>One signal. Five supporting neutrals.</h2>
+        <div class="tokens">
+          <div class="token signal-token"><b>Signal</b><span>#C7FF3D</span></div>
+          <div class="token ink-token"><b>Ink</b><span>#171918</span></div>
+          <div class="token canvas-token"><b>Canvas</b><span>#F5F5EF</span></div>
+          <div class="token paper-token"><b>Paper</b><span>#FFFFFF</span></div>
+          <div class="token stone-token"><b>Stone</b><span>#D7D9D1</span></div>
+          <div class="token mist-token"><b>Mist</b><span>#ECEEE7</span></div>
+        </div>
+      </section>
+
+      <section>
+        <p class="label">Reusable surfaces</p>
+        <h2>The board, the move, the reward.</h2>
+        <div class="grid">
+          <article class="panel"><p class="label">01 · City board</p><div class="map"><div class="territory"><span class="tag">REIS · 12</span></div><div class="trail"></div><div class="you">YOU</div></div><p class="caption">You are always the strongest object. Mine is lime; rivals use line, label and pattern—not another colour.</p></article>
+          <article class="panel"><p class="label">02 · One move</p><div class="quest"><small>TODAY</small><b>Claim 3 blocks.</b><small>1 more to go.</small></div><button class="action">START</button><p class="caption">One screen, one action. The objective says what to do in plain language.</p></article>
+          <article class="panel"><p class="label">03 · Reward burst</p><div class="event"><strong>+1</strong><p>You got a block.</p><small>GET 2 MORE.</small></div><p class="caption">Map change first. Short impact second. Clear next move third.</p></article>
+        </div>
+      </section>
+
+      <section>
+        <p class="label">Social competition</p>
+        <h2>People, not spreadsheet rows.</h2>
+        <div class="grid">
+          <article class="panel"><p class="label">Runner card</p><div class="map"><div class="you" style="left:40px;top:50px;right:auto;background:#fff">TOBI</div><span class="tag" style="position:absolute;left:28px;top:110px">8 BLOCKS</span></div><p class="caption">Tap a runner to say <b>Nice run</b>, <b>I’m coming for it</b>, or <b>Defend yours</b>.</p></article>
+          <article class="panel"><p class="label">City board</p><div class="leader"><div class="row"><span>1</span><span class="avatar">TB</span><span>Tobi</span><b>48</b></div><div class="row you-row"><span>2</span><span class="avatar">YOU</span><span>Reis</span><b>42</b></div><div class="row"><span>3</span><span class="avatar">AM</span><span>Amaka</span><b>39</b></div></div><p class="caption">Territory is always measured in <b>blocks</b>. Show the player and their nearest rival first.</p></article>
+          <article class="panel"><p class="label">Simple game language</p><div class="quest"><b>The map is waiting for you.</b><small>RUN. MAKE A LOOP. OWN IT.</small></div><p class="caption">No “engagement”, “geospatial” or “territorial acquisition”. Say the next thing the player needs to do.</p></article>
+        </div>
+      </section>
+
+      <section>
+        <p class="label">Rules that stop drift</p>
+        <h2>Every new screen passes these three checks.</h2>
+        <div class="rules"><p><b>ONE MOVE</b>There is one obvious primary action, visible without scrolling.</p><p><b>INSTANT PROOF</b>An action changes the map or progress before a network response arrives.</p><p><b>CALM COMPETITION</b>Use friendly, factual rivalry. Rest should never feel like failure.</p></div>
+      </section>
+
+      <footer>
+        <strong>Implementation contract:</strong> no gradients, no extra accent colours, no hidden primary action, and no animation that does not explain a game state. The full build notes live in <code>docs/terrarun-game-ui-board.md</code> in this repository.
+      </footer>
+    </main>
+  </body>
+</html>
