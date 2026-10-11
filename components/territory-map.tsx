@@ -34,7 +34,10 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
   const ownedAnchor = useMemo(() => tiles.filter((tile) => tile.owner_id === currentUserId).sort((a, b) => b.strength - a.strength)[0], [currentUserId, tiles]);
   const ownedPosition = ownedAnchor ? ownedAnchor.tile_id.replace("tile_", "").split("_").map(Number) : null;
   const rivals = useMemo(() => {
-    const byRunner = new Map<string, MapRival>();
+    // `react-map-gl` exports a component named Map; use the global explicitly
+    // so TypeScript never tries to instantiate the component during production
+    // compilation.
+    const byRunner = new globalThis.Map<string, MapRival>();
     for (const tile of tiles) {
       if (!tile.owner_id || tile.owner_id === currentUserId || tile.owner_type !== "USER") continue;
       const [latitude, longitude] = tile.tile_id.replace("tile_", "").split("_").map(Number);
