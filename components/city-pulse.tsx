@@ -43,6 +43,7 @@ export function CityPulse({ accessToken, notice, onDismiss }: { accessToken?: st
   };
 
   return <aside className={`city-pulse city-pulse--${active.tone}`} aria-live="polite">
+    <div className="city-pulse__confetti" aria-hidden="true">{Array.from({ length: 9 }, (_, index) => <i key={index} />)}</div>
     <div className="city-pulse__burst">{active.tone === "warning" ? "⚠" : active.tone === "challenge" ? "⚡" : "✦"}</div>
     <div><p>{active.title}</p><b>{active.body}</b>{active.xp ? <small>+{active.xp} XP banked</small> : null}</div>
     <button onClick={dismiss} aria-label="Dismiss city update">×</button>

@@ -11,13 +11,13 @@ const routeLayer: LayerProps = {
   id: "run-route-glow",
   type: "line",
   layout: { "line-cap": "round", "line-join": "round" },
-  paint: { "line-color": "#c7ff3d", "line-width": 16, "line-opacity": 0.45, "line-blur": 3 },
+  paint: { "line-color": "#2dd4bf", "line-width": 18, "line-opacity": 0.6, "line-blur": 4 },
 };
-const routeCoreLayer: LayerProps = { id: "run-route-core", type: "line", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#171918", "line-width": 5, "line-opacity": 0.98 } };
+const routeCoreLayer: LayerProps = { id: "run-route-core", type: "line", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#7c3aed", "line-width": 6, "line-opacity": 0.98 } };
 export type TerritoryTile = { tile_id: string; owner_type: string; owner_id?: string | null; owner_username?: string | null; squad_id?: string | null; strength: number };
 export type MapRival = { id: string; username: string; latitude: number; longitude: number; strength: number };
-const territoryLayer: LayerProps = { id: "territory-blocks", type: "fill", paint: { "fill-color": ["match", ["get", "allegiance"], "MINE", "#c7ff3d", "SQUAD", "#c7ff3d", "RIVAL", "#ffffff", "#eceee7"], "fill-opacity": ["match", ["get", "allegiance"], "MINE", 0.72, "SQUAD", 0.42, "RIVAL", 0.64, 0.22] } };
-const territoryOutlineLayer: LayerProps = { id: "territory-outlines", type: "line", paint: { "line-color": "#171918", "line-width": ["match", ["get", "allegiance"], "MINE", 2.4, "SQUAD", 2, "RIVAL", 1.6, 1], "line-opacity": 0.82 } };
+const territoryLayer: LayerProps = { id: "territory-blocks", type: "fill", paint: { "fill-color": ["match", ["get", "allegiance"], "MINE", "#7c3aed", "SQUAD", "#b794f4", "RIVAL", "#ff4d67", "#a9afa7"], "fill-opacity": ["match", ["get", "allegiance"], "MINE", 0.78, "SQUAD", 0.63, "RIVAL", 0.67, 0.2] } };
+const territoryOutlineLayer: LayerProps = { id: "territory-outlines", type: "line", paint: { "line-color": ["match", ["get", "allegiance"], "MINE", "#4c1d95", "SQUAD", "#6d28d9", "RIVAL", "#be123c", "#71776f"], "line-width": ["match", ["get", "allegiance"], "MINE", 2.8, "SQUAD", 2.3, "RIVAL", 2.1, 1], "line-opacity": 0.92 } };
 const tileFeature = (tile: TerritoryTile, currentUserId?: string) => { const [lat, lon] = tile.tile_id.replace("tile_", "").split("_").map(Number); const s = .00005; const allegiance = tile.owner_id && tile.owner_id === currentUserId ? "MINE" : tile.owner_type === "SQUAD" ? "SQUAD" : tile.owner_type === "USER" ? "RIVAL" : "OPEN"; return { type: "Feature" as const, properties: { ...tile, allegiance }, geometry: { type: "Polygon" as const, coordinates: [[[lon, lat], [lon+s, lat], [lon+s, lat+s], [lon, lat+s], [lon, lat]]] } }; };
 
 export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner", currentUserId, onRivalSelect }: { location: GeolocationPosition | null; path: Coordinate[]; tiles?: TerritoryTile[]; runnerName?: string; currentUserId?: string; onRivalSelect?: (rival: MapRival) => void }) {
