@@ -11,13 +11,13 @@ const routeLayer: LayerProps = {
   id: "run-route-glow",
   type: "line",
   layout: { "line-cap": "round", "line-join": "round" },
-  paint: { "line-color": "#2889f2", "line-width": 16, "line-opacity": 0.24, "line-blur": 4 },
+  paint: { "line-color": "#c7ff3d", "line-width": 16, "line-opacity": 0.45, "line-blur": 3 },
 };
-const routeCoreLayer: LayerProps = { id: "run-route-core", type: "line", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#287df0", "line-width": 6, "line-opacity": 0.98 } };
+const routeCoreLayer: LayerProps = { id: "run-route-core", type: "line", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#171918", "line-width": 5, "line-opacity": 0.98 } };
 export type TerritoryTile = { tile_id: string; owner_type: string; owner_id?: string | null; owner_username?: string | null; squad_id?: string | null; strength: number };
 export type MapRival = { id: string; username: string; latitude: number; longitude: number; strength: number };
-const territoryLayer: LayerProps = { id: "territory-blocks", type: "fill", paint: { "fill-color": ["match", ["get", "allegiance"], "MINE", "#7357ff", "SQUAD", "#fb7a5a", "RIVAL", "#ff6c92", "#dfe8df"], "fill-opacity": ["match", ["get", "allegiance"], "MINE", 0.72, "SQUAD", 0.62, "RIVAL", 0.46, 0.25] } };
-const territoryOutlineLayer: LayerProps = { id: "territory-outlines", type: "line", paint: { "line-color": ["match", ["get", "allegiance"], "MINE", "#4930b7", "SQUAD", "#c94d36", "RIVAL", "#ce355b", "#ffffff"], "line-width": ["match", ["get", "allegiance"], "MINE", 2.4, 1], "line-opacity": 0.9 } };
+const territoryLayer: LayerProps = { id: "territory-blocks", type: "fill", paint: { "fill-color": ["match", ["get", "allegiance"], "MINE", "#c7ff3d", "SQUAD", "#c7ff3d", "RIVAL", "#ffffff", "#eceee7"], "fill-opacity": ["match", ["get", "allegiance"], "MINE", 0.72, "SQUAD", 0.42, "RIVAL", 0.64, 0.22] } };
+const territoryOutlineLayer: LayerProps = { id: "territory-outlines", type: "line", paint: { "line-color": "#171918", "line-width": ["match", ["get", "allegiance"], "MINE", 2.4, "SQUAD", 2, "RIVAL", 1.6, 1], "line-opacity": 0.82 } };
 const tileFeature = (tile: TerritoryTile, currentUserId?: string) => { const [lat, lon] = tile.tile_id.replace("tile_", "").split("_").map(Number); const s = .00005; const allegiance = tile.owner_id && tile.owner_id === currentUserId ? "MINE" : tile.owner_type === "SQUAD" ? "SQUAD" : tile.owner_type === "USER" ? "RIVAL" : "OPEN"; return { type: "Feature" as const, properties: { ...tile, allegiance }, geometry: { type: "Polygon" as const, coordinates: [[[lon, lat], [lon+s, lat], [lon+s, lat+s], [lon, lat+s], [lon, lat]]] } }; };
 
 export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner", currentUserId, onRivalSelect }: { location: GeolocationPosition | null; path: Coordinate[]; tiles?: TerritoryTile[]; runnerName?: string; currentUserId?: string; onRivalSelect?: (rival: MapRival) => void }) {
@@ -70,7 +70,7 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
       {tiles.length > 0 && <Source id="territory" type="geojson" data={{ type: "FeatureCollection", features: tiles.map((tile) => tileFeature(tile, currentUserId)) }}><Layer {...territoryLayer} /><Layer {...territoryOutlineLayer} /></Source>}
       {path.length > 1 && <Source id="route" type="geojson" data={route}><Layer {...routeLayer} /><Layer {...routeCoreLayer} /></Source>}
       {liveTrailPoint && <Marker longitude={liveTrailPoint.longitude} latitude={liveTrailPoint.latitude} anchor="center"><div className="trail-head" aria-label="Live trail tip"><span /></div></Marker>}
-      {ownedPosition && <Marker longitude={ownedPosition[1]} latitude={ownedPosition[0]} anchor="bottom"><div className="territory-flag"><span>✦</span><div><small>YOUR TERRITORY</small><b>{runnerName}&apos;s violet zone</b></div></div></Marker>}
+      {ownedPosition && <Marker longitude={ownedPosition[1]} latitude={ownedPosition[0]} anchor="bottom"><div className="territory-flag"><span>✦</span><div><small>YOUR TERRITORY</small><b>{runnerName}&apos;s blocks</b></div></div></Marker>}
       {rivals.map((rival) => <Marker key={rival.id} longitude={rival.longitude} latitude={rival.latitude} anchor="bottom"><button className="rival-pin" onClick={() => onRivalSelect?.(rival)} aria-label={`Open ${rival.username}'s territory`}><span className="rival-pin__avatar"><RunnerAvatar seed={rival.username} size={38} /></span><span className="rival-pin__name">{rival.username}</span></button></Marker>)}
       {location && <Marker longitude={longitude} latitude={latitude} anchor="bottom">
         <div className="player-pin" aria-label="Your current GPS location">

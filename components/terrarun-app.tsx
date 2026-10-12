@@ -87,7 +87,7 @@ export function TerraRunApp() {
       setCelebration({
         id: `run-${Date.now()}`,
         title: enclosed ? "LOOP SEALED!" : claimed > 1 ? "TERRITORY COMBO!" : "BLOCK CLAIMED!",
-        body: enclosed ? `${enclosed} enclosed blocks are now in your colour.` : claimed > 1 ? `${claimed} fresh blocks joined your violet zone.` : "First steps become first territory.",
+        body: enclosed ? `${enclosed} enclosed blocks are now yours.` : claimed > 1 ? `${claimed} fresh blocks joined your territory.` : "Your first block is yours.",
         tone: enclosed ? "prize" : "claim",
         xp: enclosed * 20 + claimed * 10,
       });
