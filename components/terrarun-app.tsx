@@ -8,10 +8,13 @@ import { CityPulse, type GameNotice } from "@/components/city-pulse";
 import { GameKickoff } from "@/components/game-kickoff";
 import { GameHub } from "@/components/game-hub";
 import { RunnerAvatar } from "@/components/runner-avatar";
+import { PwaControls } from "@/components/pwa-controls";
 import { TerritoryMap, type MapRival, type TerritoryTile } from "@/components/territory-map";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { useRunTracker } from "@/hooks/use-run-tracker";
 import { useTerraRunAnalytics } from "@/hooks/use-terrarun-analytics";
+import { useGameFeedback } from "@/hooks/use-game-feedback";
+import { gameCopy } from "@/lib/game-copy";
 
 const tips = [
   "Take the well-lit route today.",
@@ -37,13 +40,32 @@ export function TerraRunApp() {
   const [splashStep, setSplashStep] = useState(0);
   const [questProgress, setQuestProgress] = useState(0);
   const [cityRank, setCityRank] = useState<number | null>(null);
+  const [currentSquadId, setCurrentSquadId] = useState<string | null>(null);
   const [selectedRival, setSelectedRival] = useState<MapRival | null>(null);
   const [celebration, setCelebration] = useState<GameNotice | null>(null);
   const [showCityDrop, setShowCityDrop] = useState(false);
+  const [focusSignal, setFocusSignal] = useState(0);
   const locationWatchId = useRef<number | null>(null);
   const locationRef = useRef<GeolocationPosition | null>(null);
+  const gpsWelcomeRef = useRef(false);
   const { session } = useAuthSession();
-  const trackMilestone = useTerraRunAnalytics(session?.access_token);
+  const trackMilestone = useTerraRunAnalytics(session?.access_token, session?.user.id);
+
+  useEffect(() => {
+    if (!session?.access_token || !API_BASE_URL) {
+      setCurrentSquadId(null);
+      return;
+    }
+    let cancelled = false;
+    fetch(`${API_BASE_URL}/api/squads`, { headers: { Authorization: `Bearer ${session.access_token}` } })
+      .then((response) => response.ok ? response.json() : [])
+      .then((squads: Array<{ id?: string }>) => {
+        if (!cancelled) setCurrentSquadId(squads[0]?.id ?? null);
+      })
+      .catch(() => { if (!cancelled) setCurrentSquadId(null); });
+    return () => { cancelled = true; };
+  }, [session?.access_token]);
+  const { soundOn, toggle: toggleSound, arm: armFeedback, play: playFeedback } = useGameFeedback();
 
   const refreshTerritory = useCallback(async (position: GeolocationPosition) => {
     if (!API_BASE_URL) return;
@@ -51,6 +73,9 @@ export function TerraRunApp() {
     const params = new URLSearchParams({
       lat: String(position.coords.latitude),
       lon: String(position.coords.longitude),
+      // The API caps this server-side. Ask for the widest supported local view
+      // so ownership colour remains visible around the runner.
+      radius: "0.08",
     });
 
     try {
@@ -77,17 +102,20 @@ export function TerraRunApp() {
     if (stats.ok) setCityRank((await stats.json() as { city_rank: number }).city_rank);
   }, [session]);
 
-  const { run, start, stop } = useRunTracker({
+  const { run, start, stop, resume, discard, dismissSummary } = useRunTracker({
     accessToken: session?.access_token,
+    userId: session?.user.id,
     onPosition: setLocation,
-    onTerritoryChange: () => { if (location) void refreshTerritory(location); void refreshGame(); },
+    onTerritoryChange: () => { if (locationRef.current) void refreshTerritory(locationRef.current); void refreshGame(); },
     onTerritoryEvent: ({ claimed, enclosed }) => {
       if (claimed) trackMilestone("first_claimed_block");
       if (enclosed) trackMilestone("first_loop");
+      playFeedback(enclosed ? "loop" : "claim");
+      const message = enclosed ? gameCopy.loop : claimed > 1 ? gameCopy.combo : gameCopy.first_claim;
       setCelebration({
         id: `run-${Date.now()}`,
-        title: enclosed ? "LOOP SEALED!" : claimed > 1 ? "TERRITORY COMBO!" : "BLOCK CLAIMED!",
-        body: enclosed ? `${enclosed} enclosed blocks are now yours.` : claimed > 1 ? `${claimed} fresh blocks joined your territory.` : "Your first block is yours.",
+        title: message.title,
+        body: enclosed ? `${enclosed} enclosed blocks are now yours.` : claimed > 1 ? `${claimed} fresh blocks joined your territory.` : message.body,
         tone: enclosed ? "prize" : "claim",
         xp: enclosed * 20 + claimed * 10,
       });
@@ -113,6 +141,10 @@ export function TerraRunApp() {
     if (response.ok) setSelectedRival(null);
   }, [selectedRival, session]);
 
+  const handleNotice = useCallback((notice: GameNotice) => {
+    playFeedback(notice.tone === "warning" ? "warning" : notice.tone === "prize" ? "reward" : "tap");
+  }, [playFeedback]);
+
   const locateMe = useCallback(() => {
     if (!navigator.geolocation) {
       setLocationState("blocked");
@@ -123,6 +155,11 @@ export function TerraRunApp() {
       setLocation(position);
       setLocationState("ready");
       trackMilestone("first_gps_fix");
+      if (!gpsWelcomeRef.current) {
+        gpsWelcomeRef.current = true;
+        setFocusSignal((value) => value + 1);
+        setCelebration({ id: `gps-${Date.now()}`, title: gameCopy.first_fix.title, body: gameCopy.first_fix.body, tone: "challenge" });
+      }
     };
     const onLocationError = () => setLocationState("blocked");
     const options = {
@@ -141,7 +178,6 @@ export function TerraRunApp() {
     const lessonTimers = [650, 1300].map((delay, index) => window.setTimeout(() => setSplashStep(index + 1), delay));
     const splashTimer = window.setTimeout(() => {
       setLoading(false);
-      trackMilestone("onboarding_completed");
       locateMe();
       window.setTimeout(() => setShowCityDrop(true), 340);
     }, 2_000);
@@ -172,6 +208,12 @@ export function TerraRunApp() {
 
   useEffect(() => { void refreshGame(); }, [refreshGame]);
 
+  useEffect(() => {
+    if (!run.summary) return;
+    playFeedback("reward");
+    setCelebration({ id: `saved-${Date.now()}`, title: gameCopy.saved.title, body: run.summary.claimed || run.summary.enclosed ? `${run.summary.claimed + run.summary.enclosed} blocks changed colour. +${run.summary.xp} XP saved.` : gameCopy.saved.body, tone: "prize", xp: run.summary.xp });
+  }, [playFeedback, run.summary]);
+
   const distance = useMemo(() => (run.distanceMeters / 1000).toFixed(2), [run.distanceMeters]);
 
   if (loading) {
@@ -194,13 +236,14 @@ export function TerraRunApp() {
   return (
     <main className="game-shell">
       <section className="game-world" aria-label="TerraRun game map">
-        <TerritoryMap location={location} path={run.path} tiles={tiles} runnerName={session?.user.username ?? "Scout"} currentUserId={session?.user.id} onRivalSelect={setSelectedRival} />
+        <TerritoryMap location={location} path={run.path} tiles={tiles} runnerName={session?.user.username ?? "Scout"} currentUserId={session?.user.id} currentSquadId={currentSquadId} follow={run.isRunning} focusSignal={focusSignal} onRivalSelect={setSelectedRival} />
         <div className="map-vignette" aria-hidden="true" />
 
         <header className="game-hud">
           <Link className="wordmark" href="/"><span className="wordmark__mark">✦</span>terra<span>run</span></Link>
           <div className="hud-actions">
-            <span className="xp-chip"><b>LVL 01</b> ✦ {questProgress * 40}<small> XP</small></span>
+            <span className="xp-chip"><b>CLAIM XP</b> ✦ {questProgress * 10}<small> XP</small></span>
+            <button className="sound-toggle" onClick={() => { armFeedback(); toggleSound(); }} aria-pressed={soundOn} aria-label={soundOn ? "Turn game sounds off" : "Turn game sounds on"}>{soundOn ? "♬" : "♩"}</button>
             <RunnerAvatar seed={session?.user.username ?? "terrarun-runner"} size={38} />
             <AuthControls />
           </div>
@@ -216,26 +259,30 @@ export function TerraRunApp() {
         </aside>
 
         <div className="map-controls">
-          <button className="round-control" onClick={locateMe} aria-label="Find my location">◎</button>
+          <button className="round-control" onClick={() => { armFeedback(); playFeedback("tap"); setFocusSignal((value) => value + 1); locateMe(); }} aria-label="Find my location">◎</button>
           <div className={`gps-pill gps-pill--${locationState}`}>
             <span /> {locationState === "ready" ? "GPS locked" : locationState === "blocked" ? "Tap to enable GPS" : "Finding GPS"}
           </div>
         </div>
 
         <section className="run-console" aria-label="Run controls">
-          <div className="run-console__metric"><b>{distance}</b><span>KM CLAIMED</span></div>
+          <div className="run-console__metric"><b>{distance}</b><span>KM MOVED</span></div>
           <div className="run-console__metric"><b>{run.isRunning ? formatDuration(run.durationSeconds) : cityRank ? `#${cityRank}` : "—"}</b><span>{run.isRunning ? "ON THE MOVE" : "CITY RANK"}</span></div>
-          <button className={run.isRunning ? "finish-run" : "start-run"} onClick={() => {
+          <button disabled={run.isStarting || run.isSaving} className={run.isRunning ? "finish-run" : "start-run"} onClick={() => {
+            armFeedback();
             if (!run.isRunning && !session) {
               window.dispatchEvent(new Event("terrarun-open-signup"));
               return;
             }
-            void (run.isRunning ? stop() : start());
+            if (run.canResume) { playFeedback("tap"); void resume(); return; }
+            if (run.isRunning) { playFeedback("tap"); void stop(); } else { playFeedback("start"); void start(); }
           }}>
-            <span className="run-button-icon">{run.isRunning ? "■" : "▶"}</span>{run.isRunning ? "Finish" : "Start"}
+            <span className="run-button-icon">{run.isRunning ? "■" : "▶"}</span>{run.isSaving ? "Saving" : run.canResume ? "Continue" : run.isStarting ? "Starting" : run.isRunning ? "Finish" : "Start run"}
           </button>
         </section>
-        {run.error && <p className="run-error">{run.error}</p>}
+        {run.error && <p className="run-error">{run.error}{run.canResume && <button onClick={discard}>Discard saved run</button>}</p>}
+        {run.summary && <aside className="run-recap" aria-live="polite"><span>✦</span><div><p>RUN SAVED</p><b>{run.summary.claimed + run.summary.enclosed} blocks · {Math.round(run.distanceMeters)}m</b><small>+{run.summary.xp} XP · {run.summary.rewards[0]?.title ?? "Your city history updated"}</small></div><button onClick={dismissSummary} aria-label="Close run recap">×</button></aside>}
+        <div className="territory-legend" aria-label="Territory colours"><span><i className="mine" /> Yours</span><span><i className="rival" /> Rival</span><span><i className="open" /> Open</span></div>
         <div className="smart-tip">✦ {tip}</div>
         {selectedRival && <aside className="rival-card" aria-label={`${selectedRival.username} actions`}>
           <button className="rival-card__close" onClick={() => setSelectedRival(null)} aria-label="Close runner actions">×</button>
@@ -243,17 +290,19 @@ export function TerraRunApp() {
           <div><p>RIVAL RUNNER</p><h2>{selectedRival.username}</h2><small>Holding a {selectedRival.strength}% strong block nearby</small></div>
           <div className="rival-card__actions"><button onClick={() => void signalRival("HYPE")}>👏 Hype</button><button onClick={() => void signalRival("CHALLENGE")}>⚡ I&apos;m coming</button><button onClick={() => void signalRival("DEFEND")}>🛡 Back off</button></div>
         </aside>}
-        <CityPulse accessToken={session?.access_token} notice={celebration} onDismiss={() => setCelebration(null)} />
+        <CityPulse accessToken={session?.access_token} userId={session?.user.id} notice={celebration} onDismiss={() => setCelebration(null)} onAppear={handleNotice} />
         {showCityDrop && <GameKickoff
           rank={cityRank}
-          onDismiss={() => setShowCityDrop(false)}
+          onDismiss={() => { trackMilestone("onboarding_completed"); setShowCityDrop(false); }}
           onPlay={() => {
+            armFeedback(); playFeedback("start"); trackMilestone("onboarding_completed");
             setShowCityDrop(false);
             if (!session) window.dispatchEvent(new Event("terrarun-open-signup"));
             else if (!run.isRunning) void start();
           }}
         />}
-        <GameHub accessToken={session?.access_token} onSquadInteraction={() => trackMilestone("first_squad_interaction")} />
+        <GameHub accessToken={session?.access_token} latestRun={run.summary ? { claimed: run.summary.claimed, enclosed: run.summary.enclosed, distanceMeters: run.distanceMeters } : null} onSquadInteraction={() => trackMilestone("first_squad_interaction")} />
+        <PwaControls accessToken={session?.access_token} compact />
       </section>
     </main>
   );

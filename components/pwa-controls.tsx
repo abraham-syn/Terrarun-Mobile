@@ -6,6 +6,7 @@ type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{
 
 const api = process.env.NEXT_PUBLIC_API_BASE_URL;
 const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+let deferredInstallEvent: InstallEvent | null = null;
 
 function vapidBytes(key: string) {
   const padded = `${key}${"=".repeat((4 - key.length % 4) % 4)}`.replace(/-/g, "+").replace(/_/g, "/");
@@ -13,14 +14,14 @@ function vapidBytes(key: string) {
   return Uint8Array.from(raw, (char) => char.charCodeAt(0));
 }
 
-export function PwaControls({ accessToken }: { accessToken?: string }) {
-  const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null);
+export function PwaControls({ accessToken, compact = false }: { accessToken?: string; compact?: boolean }) {
+  const [installEvent, setInstallEvent] = useState<InstallEvent | null>(deferredInstallEvent);
   const [online, setOnline] = useState(true);
   const [status, setStatus] = useState("");
 
   useEffect(() => {
     setOnline(navigator.onLine);
-    const installed = (event: Event) => { event.preventDefault(); setInstallEvent(event as InstallEvent); };
+    const installed = (event: Event) => { event.preventDefault(); deferredInstallEvent = event as InstallEvent; setInstallEvent(deferredInstallEvent); };
     const reconnect = () => { setOnline(true); setStatus("Back online. Your city board is reconnecting."); };
     const disconnect = () => { setOnline(false); setStatus("Offline mode: your saved map shell is still here."); };
     window.addEventListener("beforeinstallprompt", installed);
@@ -38,7 +39,7 @@ export function PwaControls({ accessToken }: { accessToken?: string }) {
     await installEvent.prompt();
     const choice = await installEvent.userChoice;
     setStatus(choice.outcome === "accepted" ? "TerraRun is installing. Your city is one tap away." : "No pressure—install whenever you want.");
-    setInstallEvent(null);
+    deferredInstallEvent = null; setInstallEvent(null);
   }
 
   async function enableAlerts() {
@@ -57,6 +58,7 @@ export function PwaControls({ accessToken }: { accessToken?: string }) {
     setStatus(response.ok ? "Alerts on: only meaningful city moments will ping you." : "We could not save your alert choice. Try again soon.");
   }
 
+  if (compact) return null;
   return <section className="pwa-controls" aria-label="App and alert controls">
     <div><span className={`network-dot ${online ? "network-dot--online" : ""}`} /> <b>{online ? "Live city link" : "Offline map mode"}</b><small>{online ? "Your map reconnects automatically." : "Claims wait for a reliable connection."}</small></div>
     <div className="pwa-controls__actions"><button onClick={() => void install()}>↓ Install app</button><button onClick={() => void enableAlerts()}>✦ Turn on alerts</button></div>

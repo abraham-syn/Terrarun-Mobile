@@ -1,4 +1,4 @@
-const CACHE = "terrarun-shell-v2";
+const CACHE = "terrarun-shell-v3";
 const APP_SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -18,7 +18,7 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).then((response) => {
       const copy = response.clone();
-      caches.open(CACHE).then((cache) => cache.put("/", copy));
+      event.waitUntil(caches.open(CACHE).then((cache) => cache.put("/", copy)));
       return response;
     }).catch(() => caches.match("/").then((cached) => cached || new Response("You are offline. TerraRun will reconnect when you are back online.", { headers: { "Content-Type": "text/plain" } }))));
     return;
@@ -26,9 +26,9 @@ self.addEventListener("fetch", (event) => {
   if (url.origin === self.location.origin || isMapAsset) {
     event.respondWith(caches.match(request).then((cached) => {
       const network = fetch(request).then((response) => {
-        if (response.ok) caches.open(CACHE).then((cache) => cache.put(request, response.clone()));
+        if (response.ok) event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, response.clone())));
         return response;
-      });
+      }).catch(() => cached || new Response("Offline", { status: 503 }));
       return cached || network;
     }));
   }
