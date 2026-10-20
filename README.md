@@ -16,6 +16,24 @@ Browser-first progressive web app for the TerraRun territory-running game. It is
 
 Copy `.env.example` to `.env.local` and set the backend URL and Stack Auth credentials. Do not commit secrets.
 
+## Economy boundary
+
+TerraRun's locker is intentionally **not pay-to-win**. Verified movement earns
+closed, non-cashable Scout Tokens; those tokens can unlock cosmetic trails,
+avatars, and emotes. Real-money purchases only unlock premium cosmetics.
+Territory, XP, GPS acceptance, territory strength, and leaderboard rank cannot
+be bought.
+
+The separately deployed backend has an optional Paystack hosted-checkout
+adapter for real-money cosmetic purchases and reviewed city-beacon sponsorships.
+Set `PAYSTACK_SECRET_KEY` and `FRONTEND_URL` only in backend environment
+settings. Do not put a Paystack secret in the frontend. Payment verification is
+server-side; no item is delivered from a frontend success screen.
+
+City beacons are broad-area sponsor placements, not live-location advertising.
+Every paid beacon begins as `PENDING_REVIEW` and will not appear until a trusted
+operator changes it to `ACTIVE` with a start and end time.
+
 ## Run locally
 
 ```bash

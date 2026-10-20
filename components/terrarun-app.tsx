@@ -15,6 +15,7 @@ import { useRunTracker } from "@/hooks/use-run-tracker";
 import { useTerraRunAnalytics } from "@/hooks/use-terrarun-analytics";
 import { useGameFeedback } from "@/hooks/use-game-feedback";
 import { gameCopy } from "@/lib/game-copy";
+import { COSMETIC_EVENT, readCosmetics, type CosmeticPreferences } from "@/lib/cosmetics";
 
 const tips = [
   "Take the well-lit route today.",
@@ -45,6 +46,7 @@ export function TerraRunApp() {
   const [celebration, setCelebration] = useState<GameNotice | null>(null);
   const [showCityDrop, setShowCityDrop] = useState(false);
   const [focusSignal, setFocusSignal] = useState(0);
+  const [cosmetics, setCosmetics] = useState<CosmeticPreferences>({ trailSku: "trail_default", avatarSku: null });
   const locationWatchId = useRef<number | null>(null);
   const locationRef = useRef<GeolocationPosition | null>(null);
   const gpsWelcomeRef = useRef(false);
@@ -66,6 +68,16 @@ export function TerraRunApp() {
     return () => { cancelled = true; };
   }, [session?.access_token]);
   const { soundOn, toggle: toggleSound, arm: armFeedback, play: playFeedback } = useGameFeedback();
+
+  useEffect(() => {
+    const update = (event?: Event) => {
+      const detail = event instanceof CustomEvent ? event.detail as CosmeticPreferences : null;
+      setCosmetics(detail ?? readCosmetics());
+    };
+    update();
+    window.addEventListener(COSMETIC_EVENT, update);
+    return () => window.removeEventListener(COSMETIC_EVENT, update);
+  }, []);
 
   const refreshTerritory = useCallback(async (position: GeolocationPosition) => {
     if (!API_BASE_URL) return;
@@ -236,7 +248,7 @@ export function TerraRunApp() {
   return (
     <main className="game-shell">
       <section className="game-world" aria-label="TerraRun game map">
-        <TerritoryMap location={location} path={run.path} tiles={tiles} runnerName={session?.user.username ?? "Scout"} currentUserId={session?.user.id} currentSquadId={currentSquadId} follow={run.isRunning} focusSignal={focusSignal} onRivalSelect={setSelectedRival} />
+        <TerritoryMap location={location} path={run.path} tiles={tiles} runnerName={session?.user.username ?? "Scout"} currentUserId={session?.user.id} currentSquadId={currentSquadId} follow={run.isRunning} focusSignal={focusSignal} trailSku={cosmetics.trailSku} avatarSku={cosmetics.avatarSku} onRivalSelect={setSelectedRival} />
         <div className="map-vignette" aria-hidden="true" />
 
         <header className="game-hud">

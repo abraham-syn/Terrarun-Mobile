@@ -39,6 +39,7 @@ export function CityPulse({ accessToken, userId, notice, onDismiss, onAppear }: 
   useEffect(() => { if (active) onAppear?.(active); }, [active?.id, onAppear]);
 
   if (!active) return null;
+  const bigMoment = active.tone === "prize" && Boolean(active.xp && active.xp >= 20);
   const dismiss = () => {
     if (notice) onDismiss?.();
     else {
@@ -50,10 +51,11 @@ export function CityPulse({ accessToken, userId, notice, onDismiss, onAppear }: 
     }
   };
 
-  return <aside key={active.id} className={`city-pulse city-pulse--${active.tone}`} aria-live="polite">
+  const card = <aside key={active.id} className={`city-pulse city-pulse--${active.tone}${bigMoment ? " city-pulse--big" : ""}`} aria-live="polite">
     <div className="city-pulse__confetti" aria-hidden="true">{Array.from({ length: 9 }, (_, index) => <i key={index} />)}</div>
     <div className="city-pulse__burst">{active.tone === "warning" ? "⚠" : active.tone === "challenge" ? "⚡" : "✦"}</div>
     <div><p>{active.title}</p><b>{active.body}</b>{active.xp ? <small>+{active.xp} XP banked</small> : null}</div>
-    <button onClick={dismiss} aria-label="Dismiss city update">×</button>
+    <button className={bigMoment ? "city-pulse__cta" : undefined} onClick={dismiss} aria-label={bigMoment ? "Collect reward" : "Dismiss city update"}>{bigMoment ? "Nice!" : "×"}</button>
   </aside>;
+  return bigMoment ? <div className="city-pulse-scrim">{card}</div> : card;
 }
