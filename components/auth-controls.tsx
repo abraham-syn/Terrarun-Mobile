@@ -6,6 +6,7 @@ import { clearAuthSession, saveAuthSession, type TerraRunSession, useAuthSession
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 const OPEN_SIGNUP_EVENT = "terrarun-open-signup";
+const OPEN_SIGNIN_EVENT = "terrarun-open-signin";
 
 export function AuthControls() {
   const [open, setOpen] = useState(false); const [username, setUsername] = useState(""); const [password, setPassword] = useState("");
@@ -13,8 +14,19 @@ export function AuthControls() {
   useEffect(() => setMounted(true), []);
   useEffect(() => {
     const openSignup = () => { setCreating(true); setMessage("Claim your runner name to start this run."); setOpen(true); };
+    const openSignin = () => {
+      clearAuthSession();
+      setCreating(false);
+      setPassword("");
+      setMessage("Your runner session expired. Sign in to keep claiming.");
+      setOpen(true);
+    };
     window.addEventListener(OPEN_SIGNUP_EVENT, openSignup);
-    return () => window.removeEventListener(OPEN_SIGNUP_EVENT, openSignup);
+    window.addEventListener(OPEN_SIGNIN_EVENT, openSignin);
+    return () => {
+      window.removeEventListener(OPEN_SIGNUP_EVENT, openSignup);
+      window.removeEventListener(OPEN_SIGNIN_EVENT, openSignin);
+    };
   }, []);
   async function submit(event: FormEvent) {
     event.preventDefault();

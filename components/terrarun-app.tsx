@@ -292,6 +292,10 @@ export function TerraRunApp() {
             <span className="run-button-icon">{run.isRunning ? "■" : "▶"}</span>{run.isSaving ? "Saving" : run.canResume ? "Continue" : run.isStarting ? "Starting" : run.isRunning ? "Finish" : "Start run"}
           </button>
         </section>
+        {location && !run.isRunning && !showCityDrop && !run.error && <aside className="map-waiting" aria-live="polite">
+          <span className="map-waiting__finger" aria-hidden="true">☝</span>
+          <div><p>YOUR MAP IS READY</p><b>It&apos;s waiting for you.</b><small>Tap Start run. Move. Claim purple.</small></div>
+        </aside>}
         {run.error && <p className="run-error">{run.error}{run.canResume && <button onClick={discard}>Discard saved run</button>}</p>}
         {run.summary && <aside className="run-recap" aria-live="polite"><span>✦</span><div><p>RUN SAVED</p><b>{run.summary.claimed + run.summary.enclosed} blocks · {Math.round(run.distanceMeters)}m</b><small>+{run.summary.xp} XP · {run.summary.rewards[0]?.title ?? "Your city history updated"}</small></div><button onClick={dismissSummary} aria-label="Close run recap">×</button></aside>}
         <div className="territory-legend" aria-label="Territory colours"><span><i className="mine" /> Yours</span><span><i className="rival" /> Rival</span><span><i className="open" /> Open</span></div>

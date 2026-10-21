@@ -13,6 +13,7 @@ type TerritoryEvent = { claimed: number; enclosed: number; xp?: number };
 type TrackerOptions = { accessToken?: string; userId?: string; onPosition?: (position: GeolocationPosition) => void; onTerritoryChange?: () => void; onTerritoryEvent?: (event: TerritoryEvent) => void };
 type PersistedRun = { runId: string; startedAt: number; path: Coordinate[]; distanceMeters: number; claimed: number; enclosed: number };
 type ServerPoint = Omit<Coordinate, "timestamp"> & { timestamp?: number | string };
+type StartResponse = { id?: string; start_time?: string; distance?: number; path?: ServerPoint[]; detail?: string };
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
 const initialState: RunState = { isRunning: false, isStarting: false, isSaving: false, canResume: false, durationSeconds: 0, distanceMeters: 0, path: [], error: null, claimed: 0, enclosed: 0, summary: null };
 const runKey = (userId?: string) => userId ? `terrarun.run.v2.${userId}` : "";
@@ -68,9 +69,22 @@ export function useRunTracker(options: TrackerOptions = {}) {
     if (!apiBaseUrl) return setRun((current) => ({ ...current, error: "The game service is not configured yet." }));
     startPending.current = true; setRun((current) => ({ ...current, isStarting: true, error: null, summary: null }));
     try {
-      const response = await fetch(`${apiBaseUrl}/api/runs/start`, { method: "POST", headers: { Authorization: `Bearer ${optionRef.current.accessToken}` } });
-      const created = await response.json().catch(() => ({})) as { id?: string; start_time?: string; distance?: number; path?: ServerPoint[] };
-      if (!response.ok || !created.id) throw new Error("Could not start a verified run. Try again once you are online.");
+      const requestStart = () => fetch(`${apiBaseUrl}/api/runs/start`, { method: "POST", headers: { Authorization: `Bearer ${optionRef.current.accessToken}` } });
+      let response = await requestStart();
+      // Starting a run is idempotent. A short retry can safely recover from a
+      // serverless cold start or a non-critical post-create task failure.
+      if (response.status >= 500) {
+        await new Promise((resolve) => window.setTimeout(resolve, 350));
+        response = await requestStart();
+      }
+      const created = await response.json().catch(() => ({})) as StartResponse;
+      if (!response.ok || !created.id) {
+        if (response.status === 401 || response.status === 403) {
+          window.dispatchEvent(new Event("terrarun-open-signin"));
+          throw new Error("Your runner session expired. Sign in once more, then tap Start run.");
+        }
+        throw new Error(created.detail ?? `The city service could not start this run (${response.status || "network"}).`);
+      }
       const serverPath: Coordinate[] = (created.path ?? []).map((point) => ({ ...point, timestamp: typeof point.timestamp === "number" ? point.timestamp : new Date(point.timestamp ?? Date.now()).getTime() }));
       runId.current = created.id; startedAt.current = created.start_time ? new Date(created.start_time).getTime() : Date.now(); lastPoint.current = serverPath.at(-1) ?? null;
       const restored = safeRead(runKey(optionRef.current.userId)); const sameRun = restored?.runId === created.id;
