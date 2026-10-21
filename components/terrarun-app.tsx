@@ -317,7 +317,7 @@ export function TerraRunApp() {
             else if (!run.isRunning) void start();
           }}
         />}
-        <GameHub accessToken={session?.access_token} latestRun={run.summary ? { claimed: run.summary.claimed, enclosed: run.summary.enclosed, distanceMeters: run.distanceMeters } : null} onSquadInteraction={() => trackMilestone("first_squad_interaction")} />
+        <GameHub accessToken={session?.access_token} currentSquadId={currentSquadId} latestRun={run.summary ? { claimed: run.summary.claimed, enclosed: run.summary.enclosed, distanceMeters: run.distanceMeters } : null} onSquadInteraction={() => trackMilestone("first_squad_interaction")} />
         <PwaControls accessToken={session?.access_token} compact />
       </section>
     </main>
