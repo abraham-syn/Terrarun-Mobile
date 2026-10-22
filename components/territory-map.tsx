@@ -22,6 +22,7 @@ const territoryOutlineLayer: LayerProps = { id: "territory-outlines", type: "lin
 const tileFeature = (tile: TerritoryTile, currentUserId?: string, currentSquadId?: string | null) => { const [lat, lon] = tile.tile_id.replace("tile_", "").split("_").map(Number); const s = .00005; const allegiance = tile.owner_id && tile.owner_id === currentUserId ? "MINE" : tile.owner_type === "SQUAD" && currentSquadId && tile.squad_id === currentSquadId ? "SQUAD" : tile.owner_type === "NONE" ? "OPEN" : "RIVAL"; return { type: "Feature" as const, properties: { ...tile, allegiance }, geometry: { type: "Polygon" as const, coordinates: [[[lon, lat], [lon+s, lat], [lon+s, lat+s], [lon, lat+s], [lon, lat]]] } }; };
 
 type CityActivity = { id: string; latitude: number; longitude: number; title?: string; subtitle?: string; kind: "run" | "scooter" | "crew" | "drop" | "rival" };
+type CityProp = { id: string; latitude: number; longitude: number; kind: "tower" | "house" | "tree" | "park" | "car"; variation: number };
 
 const streetLife = (latitude: number, longitude: number): CityActivity[] => [
   { id: "crew", latitude: latitude + 0.00042, longitude: longitude - 0.00052, title: "RUN CREW", subtitle: "3 moving now", kind: "crew" },
@@ -31,10 +32,31 @@ const streetLife = (latitude: number, longitude: number): CityActivity[] => [
   { id: "rival-heat", latitude: latitude + 0.00072, longitude: longitude + 0.00025, title: "HEAT", subtitle: "rival blocks", kind: "rival" },
 ];
 
+const cityScenery = (latitude: number, longitude: number): CityProp[] => {
+  const layout: Array<[number, number, CityProp["kind"]]> = [
+    [.00112, -.00105, "tower"], [.00092, -.00036, "house"], [.00078, .00032, "tree"], [.00103, .00092, "tower"],
+    [.00045, -.00122, "park"], [.00042, -.00062, "tree"], [.00032, .00055, "house"], [.00046, .00113, "tree"],
+    [-.00013, -.00103, "house"], [-.00004, -.0005, "tree"], [-.00016, .00054, "car"], [-.00002, .00115, "house"],
+    [-.00072, -.00114, "tree"], [-.00065, -.00052, "tower"], [-.00073, .0001, "park"], [-.00063, .00079, "tree"],
+    [-.00111, -.00035, "house"], [-.00102, .00037, "tree"], [-.00118, .00102, "car"], [.0001, -.0009, "car"],
+  ];
+  return layout.map(([latOffset, lonOffset, kind], index) => ({ id: `${kind}-${index}`, latitude: latitude + latOffset, longitude: longitude + lonOffset, kind, variation: index % 4 }));
+};
+
 const CitySprite = ({ activity }: { activity: CityActivity }) => (
   <div className={`city-activity city-activity--${activity.kind}`} aria-hidden="true">
     <span className="city-sprite"><i /><i /><i /></span>
     {activity.title && <span className="city-activity__label"><b>{activity.title}</b><small>{activity.subtitle}</small></span>}
+  </div>
+);
+
+const CityPropSprite = ({ prop }: { prop: CityProp }) => (
+  <div className={`city-prop city-prop--${prop.kind} city-prop--v${prop.variation}`} aria-hidden="true">
+    {prop.kind === "tower" && <><i className="city-prop__roof" /><i className="city-prop__windows" /></>}
+    {prop.kind === "house" && <><i className="city-prop__roof" /><i className="city-prop__door" /></>}
+    {prop.kind === "tree" && <><i className="city-prop__crown" /><i className="city-prop__crown city-prop__crown--two" /></>}
+    {prop.kind === "park" && <><i className="city-prop__path" /><i className="city-prop__pond" /><i className="city-prop__crown" /></>}
+    {prop.kind === "car" && <><i className="city-prop__window" /><i className="city-prop__wheel city-prop__wheel--back" /><i className="city-prop__wheel" /></>}
   </div>
 );
 
@@ -69,6 +91,7 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
     return [...byRunner.values()].slice(0, 7);
   }, [currentSquadId, currentUserId, tiles]);
   const cityActivity = useMemo(() => streetLife(latitude, longitude), [latitude, longitude]);
+  const scenery = useMemo(() => cityScenery(latitude, longitude), [latitude, longitude]);
 
   const configureCityScene = () => {
     const map = mapRef.current?.getMap();
@@ -120,6 +143,7 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
       onLoad={() => { configureCityScene(); launchCinematicIntro(); }}
       onDragStart={() => { userMovedMap.current = true; }}
     >
+      {scenery.map((prop) => <Marker key={prop.id} longitude={prop.longitude} latitude={prop.latitude} anchor="bottom" rotationAlignment="map"><CityPropSprite prop={prop} /></Marker>)}
       {cityActivity.map((activity) => <Marker key={activity.id} longitude={activity.longitude} latitude={activity.latitude} anchor="bottom" rotationAlignment="map"><CitySprite activity={activity} /></Marker>)}
       {tiles.length > 0 && <Source id="territory" type="geojson" data={{ type: "FeatureCollection", features: tiles.map((tile) => tileFeature(tile, currentUserId, currentSquadId)) }}><Layer {...territoryLayer} /><Layer {...territoryOutlineLayer} /></Source>}
       {path.length > 1 && <Source id="route" type="geojson" data={route}><Layer {...routeGlowLayer} /><Layer {...routeCoreLayer} /></Source>}
