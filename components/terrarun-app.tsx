@@ -249,6 +249,7 @@ export function TerraRunApp() {
     <main className="game-shell">
       <section className="game-world" aria-label="TerraRun game map">
         <TerritoryMap location={location} path={run.path} tiles={tiles} runnerName={session?.user.username ?? "Scout"} currentUserId={session?.user.id} currentSquadId={currentSquadId} follow={run.isRunning} focusSignal={focusSignal} trailSku={cosmetics.trailSku} avatarSku={cosmetics.avatarSku} onRivalSelect={setSelectedRival} />
+        <div className="map-atmosphere" aria-hidden="true"><i /><i /><i /></div>
         <div className="map-vignette" aria-hidden="true" />
 
         <header className="game-hud">
