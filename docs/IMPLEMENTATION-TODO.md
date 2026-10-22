@@ -52,6 +52,6 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 
 ## Delivery hygiene
 
-- [ ] TODO — Automated database migration runner, backup/restore drill, production error monitoring, structured logs and uptime checks.
+- [~] PARTIAL — Repeatable checksum-verified PostgreSQL migration runner is implemented in the backend. Migration `007_social_safety.sql` is applied and production-verified; the legacy database still needs a deliberately verified baseline before the runner can manage its entire historical chain. Backup/restore drill, production error monitoring, structured logs and uptime checks remain.
 - [ ] TODO — Authenticated browser E2E suite for signup, GPS permission, run start/stop, territory contention, chat, push and checkout test mode.
-- [ ] TODO — Update legacy backend README, which still describes obsolete in-memory storage and WebSocket behaviour.
+- [x] DONE — Backend README now documents PostgreSQL, ordered migrations and the stateless Vercel function deployment model.
