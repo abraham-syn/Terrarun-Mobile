@@ -7,6 +7,7 @@ import type { MapRef } from "react-map-gl/maplibre";
 import type { Coordinate } from "@/lib/distance";
 import { RunnerAvatar } from "@/components/runner-avatar";
 import { runnerSprites, trailColours } from "@/lib/cosmetics";
+import { tileCenter, tileRing } from "@/lib/tiles";
 
 const routeLayers = (trailSku: string): [LayerProps, LayerProps] => {
   const palette = trailColours[trailSku] ?? trailColours.trail_default;
@@ -19,7 +20,7 @@ export type TerritoryTile = { tile_id: string; owner_type: string; owner_id?: st
 export type MapRival = { id: string; username: string; latitude: number; longitude: number; strength: number; squadId?: string | null };
 const territoryLayer: LayerProps = { id: "territory-blocks", type: "fill", paint: { "fill-color": ["match", ["get", "allegiance"], "MINE", "#7c3aed", "SQUAD", "#b794f4", "RIVAL", "#ff4d67", "#a9afa7"], "fill-opacity": ["match", ["get", "allegiance"], "MINE", 0.78, "SQUAD", 0.63, "RIVAL", 0.67, 0.2] } };
 const territoryOutlineLayer: LayerProps = { id: "territory-outlines", type: "line", paint: { "line-color": ["match", ["get", "allegiance"], "MINE", "#4c1d95", "SQUAD", "#6d28d9", "RIVAL", "#be123c", "#71776f"], "line-width": ["match", ["get", "allegiance"], "MINE", 2.8, "SQUAD", 2.3, "RIVAL", 2.1, 1], "line-opacity": 0.92 } };
-const tileFeature = (tile: TerritoryTile, currentUserId?: string, currentSquadId?: string | null) => { const [lat, lon] = tile.tile_id.replace("tile_", "").split("_").map(Number); const s = .00005; const allegiance = tile.owner_id && tile.owner_id === currentUserId ? "MINE" : tile.owner_type === "SQUAD" && currentSquadId && tile.squad_id === currentSquadId ? "SQUAD" : tile.owner_type === "NONE" ? "OPEN" : "RIVAL"; return { type: "Feature" as const, properties: { ...tile, allegiance }, geometry: { type: "Polygon" as const, coordinates: [[[lon, lat], [lon+s, lat], [lon+s, lat+s], [lon, lat+s], [lon, lat]]] } }; };
+const tileFeature = (tile: TerritoryTile, currentUserId?: string, currentSquadId?: string | null) => { const coordinates = tileRing(tile.tile_id); if (coordinates.length === 0) return null; const allegiance = tile.owner_id && tile.owner_id === currentUserId ? "MINE" : tile.owner_type === "SQUAD" && currentSquadId && tile.squad_id === currentSquadId ? "SQUAD" : tile.owner_type === "NONE" ? "OPEN" : "RIVAL"; return { type: "Feature" as const, properties: { ...tile, allegiance }, geometry: { type: "Polygon" as const, coordinates: [coordinates] } }; };
 
 type CityActivity = { id: string; latitude: number; longitude: number; title?: string; subtitle?: string; kind: "run" | "scooter" | "crew" | "drop" | "rival" };
 type CityProp = { id: string; latitude: number; longitude: number; kind: "tower" | "house" | "tree" | "park" | "car"; variation: number };
@@ -76,7 +77,7 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
   const liveTrailPoint = path.length > 1 ? path.at(-1) : null;
   const [routeGlowLayer, routeCoreLayer] = useMemo(() => routeLayers(trailSku), [trailSku]);
   const ownedAnchor = useMemo(() => tiles.filter((tile) => tile.owner_id === currentUserId).sort((a, b) => b.strength - a.strength)[0], [currentUserId, tiles]);
-  const ownedPosition = ownedAnchor ? ownedAnchor.tile_id.replace("tile_", "").split("_").map(Number) : null;
+  const ownedPosition = ownedAnchor ? tileCenter(ownedAnchor.tile_id) : null;
   const rivals = useMemo(() => {
     // `react-map-gl` exports a component named Map; use the global explicitly
     // so TypeScript never tries to instantiate the component during production
@@ -84,9 +85,10 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
     const byRunner = new globalThis.Map<string, MapRival>();
     for (const tile of tiles) {
       if (!tile.owner_id || tile.owner_id === currentUserId || (tile.owner_type === "SQUAD" && currentSquadId && tile.squad_id === currentSquadId) || tile.owner_type === "NONE") continue;
-      const [latitude, longitude] = tile.tile_id.replace("tile_", "").split("_").map(Number);
+      const centre = tileCenter(tile.tile_id);
+      if (!centre) continue;
       const current = byRunner.get(tile.owner_id);
-      if (!current || tile.strength > current.strength) byRunner.set(tile.owner_id, { id: tile.owner_id, username: tile.owner_username || "Rival runner", latitude, longitude, strength: tile.strength, squadId: tile.squad_id });
+      if (!current || tile.strength > current.strength) byRunner.set(tile.owner_id, { id: tile.owner_id, username: tile.owner_username || "Rival runner", latitude: centre.latitude, longitude: centre.longitude, strength: tile.strength, squadId: tile.squad_id });
     }
     return [...byRunner.values()].slice(0, 7);
   }, [currentSquadId, currentUserId, tiles]);
@@ -145,10 +147,10 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
     >
       {scenery.map((prop) => <Marker key={prop.id} longitude={prop.longitude} latitude={prop.latitude} anchor="bottom" rotationAlignment="map"><CityPropSprite prop={prop} /></Marker>)}
       {cityActivity.map((activity) => <Marker key={activity.id} longitude={activity.longitude} latitude={activity.latitude} anchor="bottom" rotationAlignment="map"><CitySprite activity={activity} /></Marker>)}
-      {tiles.length > 0 && <Source id="territory" type="geojson" data={{ type: "FeatureCollection", features: tiles.map((tile) => tileFeature(tile, currentUserId, currentSquadId)) }}><Layer {...territoryLayer} /><Layer {...territoryOutlineLayer} /></Source>}
+      {tiles.length > 0 && <Source id="territory" type="geojson" data={{ type: "FeatureCollection", features: tiles.flatMap((tile) => { const feature = tileFeature(tile, currentUserId, currentSquadId); return feature ? [feature] : []; }) }}><Layer {...territoryLayer} /><Layer {...territoryOutlineLayer} /></Source>}
       {path.length > 1 && <Source id="route" type="geojson" data={route}><Layer {...routeGlowLayer} /><Layer {...routeCoreLayer} /></Source>}
       {liveTrailPoint && <Marker longitude={liveTrailPoint.longitude} latitude={liveTrailPoint.latitude} anchor="center"><div className="trail-head" aria-label="Live trail tip"><span /></div></Marker>}
-      {ownedPosition && <Marker longitude={ownedPosition[1]} latitude={ownedPosition[0]} anchor="bottom"><div className="territory-flag"><span>✦</span><div><small>YOUR TERRITORY</small><b>{runnerName}&apos;s purple blocks</b></div></div></Marker>}
+      {ownedPosition && <Marker longitude={ownedPosition.longitude} latitude={ownedPosition.latitude} anchor="bottom"><div className="territory-flag"><span>✦</span><div><small>YOUR TERRITORY</small><b>{runnerName}&apos;s purple blocks</b></div></div></Marker>}
       {rivals.map((rival) => <Marker key={rival.id} longitude={rival.longitude} latitude={rival.latitude} anchor="bottom"><button className="rival-pin" onClick={() => onRivalSelect?.(rival)} aria-label={`Open ${rival.username}'s territory`}><span className="rival-pin__avatar"><RunnerAvatar seed={rival.username} size={38} /></span><span className="rival-pin__name">{rival.username}</span></button></Marker>)}
       {location && <Marker longitude={longitude} latitude={latitude} anchor="bottom">
         <div className="player-pin" aria-label="Your current GPS location">

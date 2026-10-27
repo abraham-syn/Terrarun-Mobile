@@ -5,6 +5,7 @@ node_modules
 .env.local
 .env*.local
 playwright-report
+.playwright-cli/
 test-results
 # Byte-compiled / optimized / DLL files
 __pycache__/
