@@ -5,9 +5,10 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 ## Core game integrity
 
 - [x] DONE — GPS run sessions, route trails, loop-fill territory claims, reclaiming, territory strength and forgiving decay.
+- [x] DONE — One H3 resolution-11 grid for route and loop claims, read endpoints that never rewrite territory, and lazy decay projected identically by the leaderboard, stats panel, city overview and squad boards.
 - [x] DONE — Purple self territory, red rival territory, dull unclaimed territory, owner tags, rival map markers and direct pings.
 - [~] PARTIAL — Leaderboard ranks verified territory blocks and uses XP as a tie-breaker; city and five area boards support all-time/weekly views. Dedicated squad-versus-squad rankings remain.
-- [~] PARTIAL — Anti-cheat validates accuracy, timestamps, impossible jumps and pace; add server-side anomaly scoring, replay detection, device-integrity signals and abuse review tools.
+- [~] PARTIAL — Anti-cheat validates accuracy, timestamps, impossible jumps and pace at intake, and scores each stored trail for replay, backwards clocks and impossible sustained pace. Device-integrity signals and an abuse review queue remain.
 - [~] PARTIAL — Offline shell and resumable run state; add durable encrypted location queue, idempotent server reconciliation and conflict recovery.
 - [ ] TODO — Native background GPS companion (Capacitor/Android/iOS) with permission recovery and battery-safe tracking.
 
@@ -52,6 +53,6 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 
 ## Delivery hygiene
 
-- [~] PARTIAL — Repeatable checksum-verified PostgreSQL migration runner is implemented in the backend. Migration `007_social_safety.sql` is applied and production-verified; the legacy database still needs a deliberately verified baseline before the runner can manage its entire historical chain. Backup/restore drill, production error monitoring, structured logs and uptime checks remain.
+- [~] PARTIAL — The checksum-verified PostgreSQL migration runner now owns the whole historical chain: all nine migrations are applied to production and recorded in the ledger, including the destructive H3 tile-ID rewrite with its row-count guard. Backup/restore drill, production error monitoring, structured logs and uptime checks remain.
 - [ ] TODO — Authenticated browser E2E suite for signup, GPS permission, run start/stop, territory contention, chat, push and checkout test mode.
 - [x] DONE — Backend README now documents PostgreSQL, ordered migrations and the stateless Vercel function deployment model.
