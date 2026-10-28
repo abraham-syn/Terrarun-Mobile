@@ -7,6 +7,7 @@ import { RunnerAvatar } from "@/components/runner-avatar";
 import { applyToonCity } from "@/lib/city-style";
 import { runnerSprites, trailColours } from "@/lib/cosmetics";
 import type { Coordinate } from "@/lib/distance";
+import { aroundPoint, type GridCell } from "@/lib/grid";
 import { tileCenter, tileRing } from "@/lib/tiles";
 import { dayPhase, hexSurface, phasePalette, type Allegiance, type DayPhase } from "@/lib/world";
 
@@ -28,10 +29,43 @@ const allegianceOf = (tile: TerritoryTile, currentUserId?: string, currentSquadI
   return "RIVAL";
 };
 
+// The unclaimed board. Drawn first and faintly, so territory always sits on top
+// of a hex grid instead of floating over a plain street map.
+const boardFill: LayerProps = {
+  id: "board-fill",
+  type: "fill",
+  paint: {
+    "fill-color": "#fffdf6",
+    "fill-opacity": ["match", ["get", "ring"], 0, 0.14, 1, 0.1, 2, 0.07, 3, 0.05, 0.035],
+  },
+};
+
+const boardLines: LayerProps = {
+  id: "board-lines",
+  type: "line",
+  paint: {
+    "line-color": "#5a4f63",
+    "line-width": ["match", ["get", "ring"], 0, 1.6, 1, 1.1, 0.7],
+    "line-opacity": 0.14,
+    "line-dasharray": [3, 2],
+  },
+};
+
+// Opacity is driven frame by frame when ground changes hands.
+const claimFlash: LayerProps = {
+  id: "claim-flash",
+  type: "fill-extrusion",
+  paint: {
+    "fill-extrusion-color": "#fffbd1",
+    "fill-extrusion-height": ["get", "elevation"],
+    "fill-extrusion-base": 0,
+    "fill-extrusion-opacity": 0,
+  },
+};
+
 // Blocks are drawn as slabs whose height is the strength the server reports;
 // a fading block visibly sinks back into the street.
-const territoryGlow: LayerProps = {
-  id: "territory-glow",
+const territoryGlow: LayerProps = {  id: "territory-glow",
   type: "line",
   layout: { "line-cap": "round", "line-join": "round" },
   paint: {
@@ -91,6 +125,8 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
   const latitude = location?.coords.latitude ?? 6.5244;
 
   const [phase, setPhase] = useState<DayPhase>("day");
+  const [flash, setFlash] = useState<Array<NonNullable<ReturnType<typeof tileFeature>>>>([]);
+  const seenTiles = useRef<Set<string> | null>(null);
   const palette = phasePalette[phase];
 
   const route = {
@@ -100,6 +136,29 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
   };
   const liveTrailPoint = path.length > 1 ? path.at(-1) : null;
   const [routeGlowLayer, routeCoreLayer] = useMemo(() => routeLayers(trailSku), [trailSku]);
+
+  // The patch only has to move once the runner has crossed most of a block;
+  // requantising keeps the grid from re-shuffling on every GPS tick.
+  const boardLatitude = Math.round(latitude * 1000) / 1000;
+  const boardLongitude = Math.round(longitude * 1000) / 1000;
+  const patch: GridCell[] = useMemo(
+    () => aroundPoint({ latitude: boardLatitude, longitude: boardLongitude }, 4),
+    [boardLatitude, boardLongitude],
+  );
+
+  const claimed = useMemo(() => new Set(tiles.map((tile) => tile.tile_id)), [tiles]);
+  const boardData = useMemo(
+    () => ({
+      type: "FeatureCollection" as const,
+      features: patch.flatMap((cell) => {
+        if (claimed.has(cell.id)) return [];
+        const coordinates = tileRing(cell.id);
+        if (coordinates.length === 0) return [];
+        return [{ type: "Feature" as const, properties: { ring: cell.ring }, geometry: { type: "Polygon" as const, coordinates: [coordinates] } }];
+      }),
+    }),
+    [claimed, patch],
+  );
 
   const territoryData = useMemo(
     () => ({
@@ -160,6 +219,47 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
   }, [phase]);
 
   useEffect(() => {
+    const ids = new Set(tiles.map((tile) => tile.tile_id));
+    const previous = seenTiles.current;
+    seenTiles.current = ids;
+    // First paint is not a capture, and neither is a poll that came back empty
+    // and refilled; only ground that actually changed hands should flash.
+    if (!previous || previous.size === 0 || reducedMotion()) return;
+    const gained = tiles.filter((tile) => !previous.has(tile.tile_id));
+    if (gained.length === 0) return;
+    const features = gained.flatMap((tile) => {
+      const feature = tileFeature(tile, currentUserId, currentSquadId);
+      return feature ? [feature] : [];
+    });
+    if (features.length === 0) return;
+
+    setFlash(features);
+    const started = performance.now();
+    let frame = 0;
+    const burn = (time: number) => {
+      const progress = Math.min(1, (time - started) / 1_000);
+      try {
+        const map = mapRef.current?.getMap();
+        if (map?.getLayer("claim-flash")) map.setPaintProperty("claim-flash", "fill-extrusion-opacity", 0.85 * (1 - progress));
+      } catch {
+        // The layer mounts a frame after the state update; the next frame catches it.
+      }
+      if (progress < 1) {
+        frame = window.requestAnimationFrame(burn);
+        return;
+      }
+      setFlash([]);
+      try {
+        mapRef.current?.getMap().setPaintProperty("claim-flash", "fill-extrusion-opacity", 0);
+      } catch {
+        // Source already gone.
+      }
+    };
+    frame = window.requestAnimationFrame(burn);
+    return () => window.cancelAnimationFrame(frame);
+  }, [currentSquadId, currentUserId, tiles]);
+
+  useEffect(() => {
     if (reducedMotion()) return;
     let frame = 0;
     let last = 0;
@@ -212,11 +312,20 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
         }}
         onDragStart={() => { userMovedMap.current = true; }}
       >
+        <Source id="board" type="geojson" data={boardData}>
+          <Layer {...boardFill} />
+          <Layer {...boardLines} />
+        </Source>
         {tiles.length > 0 && (
           <Source id="territory" type="geojson" data={territoryData}>
             <Layer {...territoryGlow} />
             <Layer {...territorySlabs} />
             <Layer {...territoryOutlines} />
+          </Source>
+        )}
+        {flash.length > 0 && (
+          <Source id="claim-flash" type="geojson" data={{ type: "FeatureCollection" as const, features: flash }}>
+            <Layer {...claimFlash} />
           </Source>
         )}
         {path.length > 1 && <Source id="route" type="geojson" data={route}><Layer {...routeGlowLayer} /><Layer {...routeCoreLayer} /></Source>}

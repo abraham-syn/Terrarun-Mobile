@@ -6,8 +6,9 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 
 - [x] DONE — Hex board: H3 blocks are extruded to the strength the server reports so fading blocks visibly sink, the public basemap is re-tinted into the game palette (and its own extruded buildings are sunk, so territory is the only thing that rises), and dawn/day/dusk/night lighting switches on a timer.
 - [x] DONE — Removed the first attempt at street life: CSS billboard props, fake traffic sprites and OSM building extrusions read as stickers pasted over the map. The board is hexes, your route, rivals and your pin until a renderer worthy of the brief exists.
-- [~] PARTIAL — Sound and haptics share one data-driven pack with sub-bass, compression and per-cue vibration patterns that no longer require sound to be on. Music, an ambient city bed and a visible haptics toggle remain.
-- [ ] TODO — Three.js character layer inside the map's own WebGL context for 3D runners, crowds and advertiser billboards, designed as one coherent world instead of overlaid sprites.
+- [x] DONE — The board exists before anyone owns it: a four-ring H3 patch is always drawn under territory, so the map reads as a hex board instead of a plain street map. Newly gained ground flashes once, and the flash is skipped on first paint, on empty polls and under reduced motion.
+- [x] DONE — Sound, haptics and room tone: one data-driven cue pack with sub-bass, compression and per-cue vibration patterns, a quiet low-passed ambient chord bed that breathes under the cues, and separate persisted toggles for sound and vibration in the HUD.
+- [ ] TODO — Three.js character layer inside the map's own WebGL context for 3D runners, crowds and advertiser billboards, designed as one coherent world instead of overlaid sprites. Blocked on a visual review pass: the previous sprite attempt shipped without one and had to be reverted.
 
 ## Core game integrity
 

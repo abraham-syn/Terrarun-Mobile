@@ -67,7 +67,7 @@ export function TerraRunApp() {
       .catch(() => { if (!cancelled) setCurrentSquadId(null); });
     return () => { cancelled = true; };
   }, [session?.access_token]);
-  const { soundOn, toggle: toggleSound, arm: armFeedback, play: playFeedback } = useGameFeedback();
+  const { soundOn, hapticsOn, toggle: toggleSound, toggleHaptics, arm: armFeedback, play: playFeedback } = useGameFeedback();
 
   // `play` gets a new identity whenever the sound preference flips. Reading it
   // through a ref keeps that flip from re-arming the splash timer, which would
@@ -265,6 +265,7 @@ export function TerraRunApp() {
           <div className="hud-actions">
             <span className="xp-chip"><b>CLAIM XP</b> ✦ {questProgress * 10}<small> XP</small></span>
             <button className="sound-toggle" onClick={() => { armFeedback(); toggleSound(); }} aria-pressed={soundOn} aria-label={soundOn ? "Turn game sounds off" : "Turn game sounds on"}>{soundOn ? "♬" : "♩"}</button>
+            <button className="sound-toggle sound-toggle--vib" onClick={() => { armFeedback(); toggleHaptics(); }} aria-pressed={hapticsOn} aria-label={hapticsOn ? "Turn vibrations off" : "Turn vibrations on"}>≈</button>
             <RunnerAvatar seed={session?.user.username ?? "terrarun-runner"} size={38} />
             <AuthControls />
           </div>
