@@ -69,6 +69,13 @@ export function TerraRunApp() {
   }, [session?.access_token]);
   const { soundOn, toggle: toggleSound, arm: armFeedback, play: playFeedback } = useGameFeedback();
 
+  // `play` gets a new identity whenever the sound preference flips. Reading it
+  // through a ref keeps that flip from re-arming the splash timer, which would
+  // otherwise re-open the onboarding card every time the player taps the
+  // speaker button.
+  const playFeedbackRef = useRef(playFeedback);
+  useEffect(() => { playFeedbackRef.current = playFeedback; }, [playFeedback]);
+
   useEffect(() => {
     const update = (event?: Event) => {
       const detail = event instanceof CustomEvent ? event.detail as CosmeticPreferences : null;
@@ -170,6 +177,7 @@ export function TerraRunApp() {
       if (!gpsWelcomeRef.current) {
         gpsWelcomeRef.current = true;
         setFocusSignal((value) => value + 1);
+        playFeedbackRef.current("gps");
         setCelebration({ id: `gps-${Date.now()}`, title: gameCopy.first_fix.title, body: gameCopy.first_fix.body, tone: "challenge" });
       }
     };
@@ -222,7 +230,7 @@ export function TerraRunApp() {
 
   useEffect(() => {
     if (!run.summary) return;
-    playFeedback("reward");
+    playFeedback("finish");
     setCelebration({ id: `saved-${Date.now()}`, title: gameCopy.saved.title, body: run.summary.claimed || run.summary.enclosed ? `${run.summary.claimed + run.summary.enclosed} blocks changed colour. +${run.summary.xp} XP saved.` : gameCopy.saved.body, tone: "prize", xp: run.summary.xp });
   }, [playFeedback, run.summary]);
 

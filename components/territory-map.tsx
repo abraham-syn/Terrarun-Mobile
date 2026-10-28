@@ -1,13 +1,31 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
-import MapView, { Marker, Source, Layer } from "react-map-gl/maplibre";
-import type { LayerProps } from "react-map-gl/maplibre";
-import type { MapRef } from "react-map-gl/maplibre";
-import type { Coordinate } from "@/lib/distance";
+import { useEffect, useMemo, useRef, useState } from "react";
+import MapView, { Layer, Marker, Source } from "react-map-gl/maplibre";
+import type { LayerProps, MapRef } from "react-map-gl/maplibre";
 import { RunnerAvatar } from "@/components/runner-avatar";
+import { applyToonCity } from "@/lib/city-style";
 import { runnerSprites, trailColours } from "@/lib/cosmetics";
+import type { Coordinate } from "@/lib/distance";
 import { tileCenter, tileRing } from "@/lib/tiles";
+import {
+  advanceActor,
+  cityBlocks,
+  dayPhase,
+  hexSurface,
+  phasePalette,
+  qualityTier,
+  streetLife,
+  tierBudget,
+  wrapStreetActor,
+  type Allegiance,
+  type CityProp,
+  type DayPhase,
+  type QualityTier,
+  type StreetActor,
+} from "@/lib/world";
+
+const tierRank: Record<QualityTier, number> = { lite: 0, full: 1, cinematic: 2 };
 
 const routeLayers = (trailSku: string): [LayerProps, LayerProps] => {
   const palette = trailColours[trailSku] ?? trailColours.trail_default;
@@ -16,40 +34,64 @@ const routeLayers = (trailSku: string): [LayerProps, LayerProps] => {
     { id: "run-route-core", type: "line", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": palette.core, "line-width": 6, "line-opacity": 0.98 } },
   ];
 };
+
 export type TerritoryTile = { tile_id: string; owner_type: string; owner_id?: string | null; owner_username?: string | null; squad_id?: string | null; strength: number };
 export type MapRival = { id: string; username: string; latitude: number; longitude: number; strength: number; squadId?: string | null };
-const territoryLayer: LayerProps = { id: "territory-blocks", type: "fill", paint: { "fill-color": ["match", ["get", "allegiance"], "MINE", "#7c3aed", "SQUAD", "#b794f4", "RIVAL", "#ff4d67", "#a9afa7"], "fill-opacity": ["match", ["get", "allegiance"], "MINE", 0.78, "SQUAD", 0.63, "RIVAL", 0.67, 0.2] } };
-const territoryOutlineLayer: LayerProps = { id: "territory-outlines", type: "line", paint: { "line-color": ["match", ["get", "allegiance"], "MINE", "#4c1d95", "SQUAD", "#6d28d9", "RIVAL", "#be123c", "#71776f"], "line-width": ["match", ["get", "allegiance"], "MINE", 2.8, "SQUAD", 2.3, "RIVAL", 2.1, 1], "line-opacity": 0.92 } };
-const tileFeature = (tile: TerritoryTile, currentUserId?: string, currentSquadId?: string | null) => { const coordinates = tileRing(tile.tile_id); if (coordinates.length === 0) return null; const allegiance = tile.owner_id && tile.owner_id === currentUserId ? "MINE" : tile.owner_type === "SQUAD" && currentSquadId && tile.squad_id === currentSquadId ? "SQUAD" : tile.owner_type === "NONE" ? "OPEN" : "RIVAL"; return { type: "Feature" as const, properties: { ...tile, allegiance }, geometry: { type: "Polygon" as const, coordinates: [coordinates] } }; };
 
-type CityActivity = { id: string; latitude: number; longitude: number; title?: string; subtitle?: string; kind: "run" | "scooter" | "crew" | "drop" | "rival" };
-type CityProp = { id: string; latitude: number; longitude: number; kind: "tower" | "house" | "tree" | "park" | "car"; variation: number };
-
-const streetLife = (latitude: number, longitude: number): CityActivity[] => [
-  { id: "crew", latitude: latitude + 0.00042, longitude: longitude - 0.00052, title: "RUN CREW", subtitle: "3 moving now", kind: "crew" },
-  { id: "drop", latitude: latitude - 0.0004, longitude: longitude + 0.0005, title: "XP DROP", subtitle: "after a run", kind: "drop" },
-  { id: "runner-east", latitude: latitude + 0.0001, longitude: longitude + 0.00072, kind: "run" },
-  { id: "scooter", latitude: latitude - 0.0003, longitude: longitude - 0.0004, kind: "scooter" },
-  { id: "rival-heat", latitude: latitude + 0.00072, longitude: longitude + 0.00025, title: "HEAT", subtitle: "rival blocks", kind: "rival" },
-];
-
-const cityScenery = (latitude: number, longitude: number): CityProp[] => {
-  const layout: Array<[number, number, CityProp["kind"]]> = [
-    [.00112, -.00105, "tower"], [.00092, -.00036, "house"], [.00078, .00032, "tree"], [.00103, .00092, "tower"],
-    [.00045, -.00122, "park"], [.00042, -.00062, "tree"], [.00032, .00055, "house"], [.00046, .00113, "tree"],
-    [-.00013, -.00103, "house"], [-.00004, -.0005, "tree"], [-.00016, .00054, "car"], [-.00002, .00115, "house"],
-    [-.00072, -.00114, "tree"], [-.00065, -.00052, "tower"], [-.00073, .0001, "park"], [-.00063, .00079, "tree"],
-    [-.00111, -.00035, "house"], [-.00102, .00037, "tree"], [-.00118, .00102, "car"], [.0001, -.0009, "car"],
-  ];
-  return layout.map(([latOffset, lonOffset, kind], index) => ({ id: `${kind}-${index}`, latitude: latitude + latOffset, longitude: longitude + lonOffset, kind, variation: index % 4 }));
+const allegianceOf = (tile: TerritoryTile, currentUserId?: string, currentSquadId?: string | null): Allegiance => {
+  if (tile.owner_id && tile.owner_id === currentUserId) return "MINE";
+  if (tile.owner_type === "SQUAD" && currentSquadId && tile.squad_id === currentSquadId) return "SQUAD";
+  if (tile.owner_type === "NONE") return "OPEN";
+  return "RIVAL";
 };
 
-const CitySprite = ({ activity }: { activity: CityActivity }) => (
-  <div className={`city-activity city-activity--${activity.kind}`} aria-hidden="true">
-    <span className="city-sprite"><i /><i /><i /></span>
-    {activity.title && <span className="city-activity__label"><b>{activity.title}</b><small>{activity.subtitle}</small></span>}
-  </div>
-);
+// Blocks are drawn as slabs whose height is the strength the server reports;
+// a fading block visibly sinks back into the street.
+const territoryGlow: LayerProps = {
+  id: "territory-glow",
+  type: "line",
+  layout: { "line-cap": "round", "line-join": "round" },
+  paint: {
+    "line-color": ["match", ["get", "allegiance"], "MINE", "#c4b5fd", "SQUAD", "#ddd6fe", "RIVAL", "#ff8fa3", "#c8cec4"],
+    "line-width": ["match", ["get", "allegiance"], "MINE", 13, "SQUAD", 9, "RIVAL", 11, 4],
+    "line-opacity": 0.3,
+    "line-blur": 8,
+  },
+};
+
+const territorySlabs: LayerProps = {
+  id: "territory-slabs",
+  type: "fill-extrusion",
+  paint: {
+    "fill-extrusion-color": ["match", ["get", "allegiance"], "MINE", "#7c3aed", "SQUAD", "#b794f4", "RIVAL", "#ff4d67", "#b9bfb6"],
+    "fill-extrusion-height": ["get", "elevation"],
+    "fill-extrusion-base": 0,
+    "fill-extrusion-opacity": 0.9,
+    "fill-extrusion-vertical-gradient": true,
+  },
+};
+
+const territoryOutlines: LayerProps = {
+  id: "territory-outlines",
+  type: "line",
+  layout: { "line-join": "round" },
+  paint: {
+    "line-color": ["match", ["get", "allegiance"], "MINE", "#ede9fe", "SQUAD", "#f5f3ff", "RIVAL", "#ffd0d8", "#8b918a"],
+    "line-width": ["match", ["get", "allegiance"], "MINE", 1.9, "SQUAD", 1.5, "RIVAL", 1.7, 0.8],
+    "line-opacity": 0.85,
+  },
+};
+
+const tileFeature = (tile: TerritoryTile, currentUserId?: string, currentSquadId?: string | null) => {
+  const coordinates = tileRing(tile.tile_id);
+  if (coordinates.length === 0) return null;
+  const allegiance = allegianceOf(tile, currentUserId, currentSquadId);
+  return {
+    type: "Feature" as const,
+    properties: { ...tile, allegiance, elevation: hexSurface(tile.strength, allegiance).height },
+    geometry: { type: "Polygon" as const, coordinates: [coordinates] },
+  };
+};
 
 const CityPropSprite = ({ prop }: { prop: CityProp }) => (
   <div className={`city-prop city-prop--${prop.kind} city-prop--v${prop.variation}`} aria-hidden="true">
@@ -57,9 +99,24 @@ const CityPropSprite = ({ prop }: { prop: CityProp }) => (
     {prop.kind === "house" && <><i className="city-prop__roof" /><i className="city-prop__door" /></>}
     {prop.kind === "tree" && <><i className="city-prop__crown" /><i className="city-prop__crown city-prop__crown--two" /></>}
     {prop.kind === "park" && <><i className="city-prop__path" /><i className="city-prop__pond" /><i className="city-prop__crown" /></>}
-    {prop.kind === "car" && <><i className="city-prop__window" /><i className="city-prop__wheel city-prop__wheel--back" /><i className="city-prop__wheel" /></>}
+    {prop.kind === "kiosk" && <><i className="city-prop__awning" /><i className="city-prop__counter" />{prop.variation === 0 && <span className="city-prop__sign">SUYA SPOT</span>}</>}
+    {prop.kind === "umbrella" && <><i className="city-prop__canopy" /><i className="city-prop__stall" />{prop.variation === 0 && <span className="city-prop__sign">COLD WATER</span>}</>}
   </div>
 );
+
+const StreetActorSprite = ({ actor }: { actor: StreetActor }) => (
+  <div className={`street-actor street-actor--${actor.kind}`}>
+    <span className="street-actor__glow" aria-hidden="true" />
+    <span
+      className="street-actor__body"
+      aria-hidden="true"
+      style={actor.kind === "runner" ? undefined : { transform: `rotate(${actor.bearing - 90}deg)` }}
+    />
+  </div>
+);
+
+const reducedMotion = () =>
+  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner", currentUserId, currentSquadId, follow = false, focusSignal = 0, trailSku = "trail_default", avatarSku, onRivalSelect }: { location: GeolocationPosition | null; path: Coordinate[]; tiles?: TerritoryTile[]; runnerName?: string; currentUserId?: string; currentSquadId?: string | null; follow?: boolean; focusSignal?: number; trailSku?: string; avatarSku?: string | null; onRivalSelect?: (rival: MapRival) => void }) {
   const mapRef = useRef<MapRef>(null);
@@ -67,8 +124,23 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
   const hasCentered = useRef(false);
   const userMovedMap = useRef(false);
   const lastFocusSignal = useRef(focusSignal);
+  const centerRef = useRef({ latitude: 6.5244, longitude: 3.3792 });
+  const signalsRef = useRef<{ deviceMemory?: number; hardwareConcurrency?: number }>({});
+  const anchorKey = useRef("");
+  const seeded = useRef(false);
+  const phaseRef = useRef<DayPhase>("day");
+
   const longitude = location?.coords.longitude ?? 3.3792;
   const latitude = location?.coords.latitude ?? 6.5244;
+
+  const [quality, setQuality] = useState<QualityTier>("full");
+  const [phase, setPhase] = useState<DayPhase>("day");
+  const [anchor, setAnchor] = useState({ latitude, longitude });
+  const [actors, setActors] = useState<StreetActor[]>([]);
+
+  const budget = tierBudget[quality];
+  const palette = phasePalette[phase];
+
   const route = {
     type: "Feature" as const,
     properties: {},
@@ -76,8 +148,21 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
   };
   const liveTrailPoint = path.length > 1 ? path.at(-1) : null;
   const [routeGlowLayer, routeCoreLayer] = useMemo(() => routeLayers(trailSku), [trailSku]);
+
+  const territoryData = useMemo(
+    () => ({
+      type: "FeatureCollection" as const,
+      features: tiles.flatMap((tile) => {
+        const feature = tileFeature(tile, currentUserId, currentSquadId);
+        return feature ? [feature] : [];
+      }),
+    }),
+    [currentSquadId, currentUserId, tiles],
+  );
+
   const ownedAnchor = useMemo(() => tiles.filter((tile) => tile.owner_id === currentUserId).sort((a, b) => b.strength - a.strength)[0], [currentUserId, tiles]);
   const ownedPosition = ownedAnchor ? tileCenter(ownedAnchor.tile_id) : null;
+
   const rivals = useMemo(() => {
     // `react-map-gl` exports a component named Map; use the global explicitly
     // so TypeScript never tries to instantiate the component during production
@@ -92,8 +177,103 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
     }
     return [...byRunner.values()].slice(0, 7);
   }, [currentSquadId, currentUserId, tiles]);
-  const cityActivity = useMemo(() => streetLife(latitude, longitude), [latitude, longitude]);
-  const scenery = useMemo(() => cityScenery(latitude, longitude), [latitude, longitude]);
+
+  const scenery = useMemo(() => cityBlocks(anchor, { radius: 190, limit: budget.props }), [anchor, budget.props]);
+  const visibleActors = actors.slice(0, budget.actors);
+
+  const surface = () => {
+    const map = mapRef.current?.getMap();
+    if (!map) return null;
+    try {
+      type MapInstance = ReturnType<MapRef["getMap"]>;
+      type Sky = Parameters<MapInstance["setSky"]>[0];
+      return {
+        getStyle: () => map.getStyle(),
+        setPaintProperty: (layerId: string, name: string, value: string) => map.setPaintProperty(layerId, name, value),
+        setSky: (sky: Record<string, unknown>) => map.setSky(sky as Sky),
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  useEffect(() => {
+    const withMemory = navigator as Navigator & { deviceMemory?: number };
+    signalsRef.current = { deviceMemory: withMemory.deviceMemory, hardwareConcurrency: navigator.hardwareConcurrency };
+    setQuality(qualityTier(signalsRef.current));
+    setPhase(dayPhase(new Date(), 1));
+    const timer = window.setInterval(() => setPhase(dayPhase(new Date(), 1)), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    phaseRef.current = phase;
+    const map = surface();
+    if (!map) return;
+    applyToonCity(map, phase);
+  }, [phase]);
+
+  useEffect(() => {
+    centerRef.current = { latitude, longitude };
+    const key = `${Math.round(latitude * 2000)}:${Math.round(longitude * 2000)}`;
+    if (key === anchorKey.current) return;
+    anchorKey.current = key;
+    setAnchor({ latitude, longitude });
+  }, [latitude, longitude]);
+
+  useEffect(() => {
+    if (seeded.current) return;
+    seeded.current = true;
+    setActors(streetLife({ latitude, longitude }, { seed: 11, count: tierBudget.cinematic.actors, radius: 150 }));
+  }, [latitude, longitude]);
+
+  useEffect(() => {
+    if (reducedMotion()) return;
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      setActors((current) => current.map((actor) => wrapStreetActor(advanceActor(actor, 0.25), centerRef.current, 150)));
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (reducedMotion()) return;
+    let frame = 0;
+    let last = 0;
+    const pulse = (time: number) => {
+      frame = window.requestAnimationFrame(pulse);
+      if (document.hidden || time - last < 90) return;
+      last = time;
+      const map = mapRef.current?.getMap();
+      if (!map) return;
+      try {
+        if (map.getLayer("territory-glow")) map.setPaintProperty("territory-glow", "line-opacity", 0.22 + Math.sin(time / 620) * 0.1);
+      } catch {
+        // The style may still be loading; the next frame tries again.
+      }
+    };
+    frame = window.requestAnimationFrame(pulse);
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+
+  const probeFrameRate = () => {
+    if (reducedMotion()) return;
+    let frames = 0;
+    const start = performance.now();
+    const step = (time: number) => {
+      frames += 1;
+      if (time - start < 2_500) {
+        window.requestAnimationFrame(step);
+        return;
+      }
+      const fps = (frames / (time - start)) * 1000;
+      setQuality((current) => {
+        const measured = qualityTier({ ...signalsRef.current, fps });
+        return tierRank[measured] < tierRank[current] ? measured : current;
+      });
+    };
+    window.requestAnimationFrame(step);
+  };
 
   const configureCityScene = () => {
     const map = mapRef.current?.getMap();
@@ -106,58 +286,93 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
         type: "fill-extrusion",
         source: vectorSource,
         "source-layer": "building",
-        minzoom: 13,
+        minzoom: 14,
         paint: {
-          "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], ["get", "height"], 0], 0, "#d8d5cb", 18, "#b8c6c1", 55, "#8877be"],
+          "fill-extrusion-color": [
+            "interpolate",
+            ["linear"],
+            ["coalesce", ["get", "render_height"], ["get", "height"], 0],
+            0, "#f2e6d2",
+            18, "#e3d2b8",
+            55, "#cdb79b",
+          ],
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], ["get", "height"], 5],
           "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], ["get", "min_height"], 0],
-          "fill-extrusion-opacity": 0.82,
+          "fill-extrusion-opacity": 0.78,
         },
       });
     } catch {
-      // Styles without an OpenMapTiles building layer still get the animated city-life markers.
+      // Styles without an OpenMapTiles building layer still get the living street.
     }
   };
 
   useEffect(() => {
     const wasAskedToFocus = lastFocusSignal.current !== focusSignal;
     if (!location || (hasCentered.current && !follow && !wasAskedToFocus) || (userMovedMap.current && !wasAskedToFocus)) return;
-    mapRef.current?.easeTo({ center: [longitude, latitude], zoom: 17.2, pitch: 56, bearing: -24, duration: hasCentered.current ? 650 : 1_100 });
+    mapRef.current?.easeTo({ center: [longitude, latitude], zoom: 17.2, pitch: 58, bearing: -26, duration: hasCentered.current ? 650 : 1_100 });
     hasCentered.current = true;
     lastFocusSignal.current = focusSignal;
     if (wasAskedToFocus) userMovedMap.current = false;
   }, [focusSignal, follow, latitude, location, longitude]);
 
   const launchCinematicIntro = () => {
-    if (introStarted.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (introStarted.current || reducedMotion()) return;
     const map = mapRef.current;
     if (!map) return;
     introStarted.current = true;
-    map.jumpTo({ center: [longitude, latitude], zoom: 12.6, pitch: 61, bearing: -38 });
-    window.setTimeout(() => map.easeTo({ center: [longitude, latitude], zoom: 15.7, pitch: 56, bearing: -24, duration: 2_200 }), 120);
+    map.jumpTo({ center: [longitude, latitude], zoom: 12.4, pitch: 62, bearing: -42 });
+    window.setTimeout(() => map.easeTo({ center: [longitude, latitude], zoom: 15.8, pitch: 58, bearing: -26, duration: 2_300 }), 140);
   };
 
   return (
-    <MapView
-      ref={mapRef}
-      initialViewState={{ longitude, latitude, zoom: 15.7, pitch: 56, bearing: -24 }}
-      mapStyle={process.env.NEXT_PUBLIC_MAP_STYLE_URL ?? "https://tiles.openfreemap.org/styles/liberty"}
-      onLoad={() => { configureCityScene(); launchCinematicIntro(); }}
-      onDragStart={() => { userMovedMap.current = true; }}
-    >
-      {scenery.map((prop) => <Marker key={prop.id} longitude={prop.longitude} latitude={prop.latitude} anchor="bottom" rotationAlignment="map"><CityPropSprite prop={prop} /></Marker>)}
-      {cityActivity.map((activity) => <Marker key={activity.id} longitude={activity.longitude} latitude={activity.latitude} anchor="bottom" rotationAlignment="map"><CitySprite activity={activity} /></Marker>)}
-      {tiles.length > 0 && <Source id="territory" type="geojson" data={{ type: "FeatureCollection", features: tiles.flatMap((tile) => { const feature = tileFeature(tile, currentUserId, currentSquadId); return feature ? [feature] : []; }) }}><Layer {...territoryLayer} /><Layer {...territoryOutlineLayer} /></Source>}
-      {path.length > 1 && <Source id="route" type="geojson" data={route}><Layer {...routeGlowLayer} /><Layer {...routeCoreLayer} /></Source>}
-      {liveTrailPoint && <Marker longitude={liveTrailPoint.longitude} latitude={liveTrailPoint.latitude} anchor="center"><div className="trail-head" aria-label="Live trail tip"><span /></div></Marker>}
-      {ownedPosition && <Marker longitude={ownedPosition.longitude} latitude={ownedPosition.latitude} anchor="bottom"><div className="territory-flag"><span>✦</span><div><small>YOUR TERRITORY</small><b>{runnerName}&apos;s purple blocks</b></div></div></Marker>}
-      {rivals.map((rival) => <Marker key={rival.id} longitude={rival.longitude} latitude={rival.latitude} anchor="bottom"><button className="rival-pin" onClick={() => onRivalSelect?.(rival)} aria-label={`Open ${rival.username}'s territory`}><span className="rival-pin__avatar"><RunnerAvatar seed={rival.username} size={38} /></span><span className="rival-pin__name">{rival.username}</span></button></Marker>)}
-      {location && <Marker longitude={longitude} latitude={latitude} anchor="bottom">
-        <div className="player-pin" aria-label="Your current GPS location">
-          <div className="player-pin__ring">{avatarSku && runnerSprites[avatarSku] ? <img className="player-pin__sprite" src={runnerSprites[avatarSku]} alt="" /> : <span>▲</span>}</div>
-          <div className="player-pin__label"><b>{runnerName}</b><small>You are here · ±{Math.round(location.coords.accuracy)}m</small></div>
-        </div>
-      </Marker>}
-    </MapView>
+    <>
+      <MapView
+        ref={mapRef}
+        initialViewState={{ longitude, latitude, zoom: 15.8, pitch: 58, bearing: -26 }}
+        mapStyle={process.env.NEXT_PUBLIC_MAP_STYLE_URL ?? "https://tiles.openfreemap.org/styles/liberty"}
+        maxPitch={70}
+        maxZoom={18.5}
+        onLoad={() => {
+          configureCityScene();
+          launchCinematicIntro();
+          probeFrameRate();
+          const map = surface();
+          if (map) applyToonCity(map, phaseRef.current);
+        }}
+        onDragStart={() => { userMovedMap.current = true; }}
+      >
+        {scenery.map((prop) => <Marker key={prop.id} longitude={prop.longitude} latitude={prop.latitude} anchor="bottom" rotationAlignment="map" pitchAlignment="viewport"><CityPropSprite prop={prop} /></Marker>)}
+        {visibleActors.map((actor) => (
+          <Marker
+            key={actor.id}
+            longitude={actor.longitude}
+            latitude={actor.latitude}
+            anchor="bottom"
+            rotationAlignment="map"
+            pitchAlignment={actor.kind === "runner" ? "viewport" : "map"}
+          >
+            <StreetActorSprite actor={actor} />
+          </Marker>
+        ))}
+        {tiles.length > 0 && (
+          <Source id="territory" type="geojson" data={territoryData}>
+            <Layer {...territoryGlow} />
+            <Layer {...territorySlabs} />
+            <Layer {...territoryOutlines} />
+          </Source>
+        )}
+        {path.length > 1 && <Source id="route" type="geojson" data={route}><Layer {...routeGlowLayer} /><Layer {...routeCoreLayer} /></Source>}
+        {liveTrailPoint && <Marker longitude={liveTrailPoint.longitude} latitude={liveTrailPoint.latitude} anchor="center"><div className="trail-head" aria-label="Live trail tip"><span /></div></Marker>}
+        {ownedPosition && <Marker longitude={ownedPosition.longitude} latitude={ownedPosition.latitude} anchor="bottom"><div className="territory-flag"><span>✦</span><div><small>YOUR TERRITORY</small><b>{runnerName}&apos;s purple blocks</b></div></div></Marker>}
+        {rivals.map((rival) => <Marker key={rival.id} longitude={rival.longitude} latitude={rival.latitude} anchor="bottom"><button className="rival-pin" onClick={() => onRivalSelect?.(rival)} aria-label={`Open ${rival.username}'s territory`}><span className="rival-pin__avatar"><RunnerAvatar seed={rival.username} size={38} /></span><span className="rival-pin__name">{rival.username}</span></button></Marker>)}
+        {location && <Marker longitude={longitude} latitude={latitude} anchor="bottom">
+          <div className="player-pin" aria-label="Your current GPS location">
+            <div className="player-pin__ring">{avatarSku && runnerSprites[avatarSku] ? <img className="player-pin__sprite" src={runnerSprites[avatarSku]} alt="" /> : <span>▲</span>}</div>
+            <div className="player-pin__label"><b>{runnerName}</b><small>You are here · ±{Math.round(location.coords.accuracy)}m</small></div>
+          </div>
+        </Marker>}
+      </MapView>
+      <div className="map-tod" data-phase={phase} style={{ opacity: palette.darkness }} aria-hidden="true" />
+    </>
   );
 }
