@@ -34,6 +34,20 @@ describe("toon city palette", () => {
     expect(paintOf({ id: "road_primary_casing", type: "line" })["line-color"]).toBe("#e0c8a6");
   });
 
+  it("sinks the basemap's own 3D buildings so only territory rises", () => {
+    expect(paintOf({ id: "building-3d", type: "fill-extrusion" })["fill-extrusion-opacity"]).toBe(0);
+  });
+
+  it("keeps bridges and tunnels in the same road palette as the street", () => {
+    expect(paintOf({ id: "bridge_trunk_primary", type: "line" })["line-color"]).toBe("#ffe0ab");
+    expect(paintOf({ id: "tunnel_motorway_casing", type: "line" })["line-color"]).toBe("#e0c8a6");
+  });
+
+  it("paints the park layer green, not the default grey-green", () => {
+    expect(paintOf({ id: "park", type: "fill" })["fill-color"]).toBe("#8bd693");
+    expect(paintOf({ id: "park_outline", type: "line" })["line-color"]).toBe("#74c98a");
+  });
+
   it("gives labels an ink colour and a paper halo", () => {
     const label = paintOf({ id: "place_city", type: "symbol" });
     expect(label["text-color"]).toBe("#3f3448");

@@ -4,9 +4,10 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 
 ## World and feel
 
-- [x] DONE — Living city board: H3 hexes are extruded to the strength the server reports so fading blocks visibly sink, the public basemap is re-tinted into the game palette, dawn/day/dusk/night lighting switches on a timer, traffic and other runners move on a grid anchored to the street rather than the phone, and a quality ladder trims the scene on weaker devices.
+- [x] DONE — Hex board: H3 blocks are extruded to the strength the server reports so fading blocks visibly sink, the public basemap is re-tinted into the game palette (and its own extruded buildings are sunk, so territory is the only thing that rises), and dawn/day/dusk/night lighting switches on a timer.
+- [x] DONE — Removed the first attempt at street life: CSS billboard props, fake traffic sprites and OSM building extrusions read as stickers pasted over the map. The board is hexes, your route, rivals and your pin until a renderer worthy of the brief exists.
 - [~] PARTIAL — Sound and haptics share one data-driven pack with sub-bass, compression and per-cue vibration patterns that no longer require sound to be on. Music, an ambient city bed and a visible haptics toggle remain.
-- [ ] TODO — Three.js character layer inside the map's own WebGL context for 3D runners, crowds and advertiser billboards.
+- [ ] TODO — Three.js character layer inside the map's own WebGL context for 3D runners, crowds and advertiser billboards, designed as one coherent world instead of overlaid sprites.
 
 ## Core game integrity
 
