@@ -2,6 +2,12 @@
 
 Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has a usable slice but is not complete enough to promise; `TODO` has no meaningful implementation; `BLOCKED` needs a business, legal, platform, or production credential decision.
 
+## World and feel
+
+- [x] DONE — Living city board: H3 hexes are extruded to the strength the server reports so fading blocks visibly sink, the public basemap is re-tinted into the game palette, dawn/day/dusk/night lighting switches on a timer, traffic and other runners move on a grid anchored to the street rather than the phone, and a quality ladder trims the scene on weaker devices.
+- [~] PARTIAL — Sound and haptics share one data-driven pack with sub-bass, compression and per-cue vibration patterns that no longer require sound to be on. Music, an ambient city bed and a visible haptics toggle remain.
+- [ ] TODO — Three.js character layer inside the map's own WebGL context for 3D runners, crowds and advertiser billboards.
+
 ## Core game integrity
 
 - [x] DONE — GPS run sessions, route trails, loop-fill territory claims, reclaiming, territory strength and forgiving decay.

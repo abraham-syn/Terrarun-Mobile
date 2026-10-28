@@ -14,7 +14,7 @@ const lagoon = "#3fc5d4";
 const roadCasing = "#e0c8a6";
 
 export type CitySurface = {
-  getStyle(): { layers?: Array<{ id: string; type?: string }> };
+  getStyle(): { layers?: Array<{ id: string; type?: string }> } | undefined;
   setPaintProperty(layerId: string, name: string, value: string): unknown;
   setSky?: (sky: Record<string, unknown>) => unknown;
 };
@@ -63,7 +63,12 @@ export function toonPatch(layer: { id: string; type?: string }): Array<[string, 
 }
 
 export function applyToonCity(map: CitySurface, phase: DayPhase = "day"): void {
-  for (const layer of map.getStyle().layers ?? []) {
+  // `getStyle()` is undefined until the first style has parsed, and reading
+  // `.layers` off it would take the whole screen down during mount.
+  const style = map.getStyle();
+  if (!style) return;
+
+  for (const layer of style.layers ?? []) {
     for (const [property, value] of toonPatch(layer)) {
       try {
         map.setPaintProperty(layer.id, property, value);

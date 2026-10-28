@@ -75,6 +75,12 @@ describe("applyToonCity", () => {
     expect(map.setPaintProperty).toHaveBeenCalledWith("building", "fill-color", "#e7d8c3");
   });
 
+  it("does nothing while the style is still parsing", () => {
+    const map = { getStyle: () => undefined, setPaintProperty: vi.fn(), setSky: vi.fn() };
+    expect(() => applyToonCity(map, "day")).not.toThrow();
+    expect(map.setPaintProperty).not.toHaveBeenCalled();
+  });
+
   it("gives night a darker sky and haze than day", () => {
     const day = fakeMap([]);
     const night = fakeMap([]);
