@@ -57,9 +57,9 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 ## Revenue and operations
 
 - [x] DONE — Cosmetic-only locker, earned non-cash Scout Tokens, Paystack checkout adapter, review-first city beacon data model.
-- [~] PARTIAL — Payments and beacon booking UI; production Paystack configuration, webhook verification, refund/support flows, reconciliation and approval dashboard remain unfinished.
+- [~] PARTIAL — Payments and beacon booking UI exist; production Paystack keys, webhook verification, refund/support flows and payment reconciliation remain unfinished.
 - [ ] BLOCKED — Cash earnings/withdrawals: requires jurisdiction-specific legal review, KYC/AML, tax, fraud controls, regulated payment-provider approval and product rules. It must not be shipped as an informal “earn money” feature.
-- [ ] TODO — Sponsor impression/click measurement, campaign reporting, moderation queue, placement scheduling and advertiser contracts.
+- [~] PARTIAL — Beacon impressions and clicks count once per runner per Lagos game day, owners see impressions/clicks/CTR in the locker, and approval (secret-guarded review queue) starts the paid pack window. Advertiser contracts and a browser review dashboard remain.
 
 ## Delivery hygiene
 

@@ -2,6 +2,7 @@
 
 import { type CSSProperties, FormEvent, useEffect, useMemo, useState } from "react";
 import { saveCosmetic } from "@/lib/cosmetics";
+import { campaignPerformance, campaignStateLabel } from "@/lib/sponsor-report";
 
 type StoreItem = {
   sku: string; name: string; description: string; kind: "trail" | "avatar" | "emote";
@@ -10,6 +11,10 @@ type StoreItem = {
 type SponsorPack = { sku: string; name: string; amount_kobo: number; days: number; currency: "NGN"; review_required: boolean };
 type Wallet = { tokens: number; lifetime_earned: number; owned: Array<{ sku: string; equipped: boolean; source: string }>; payments_enabled: boolean; token_note: string };
 type Catalog = { items: StoreItem[]; sponsor_packs: SponsorPack[]; rules: string[] };
+type Campaign = {
+  id: string; area: string; title: string; status: string; live: boolean;
+  impressions: number; clicks: number; ctr: number;
+};
 
 const api = process.env.NEXT_PUBLIC_API_BASE_URL;
 const auth = (accessToken?: string): Record<string, string> => accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
@@ -22,6 +27,7 @@ function errorMessage(payload: unknown, fallback: string) {
 export function GameStore({ accessToken, open, onClose, onEquip }: { accessToken?: string; open: boolean; onClose: () => void; onEquip?: (sku: string) => void }) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [wallet, setWallet] = useState<Wallet | null>(null);
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [checkoutSku, setCheckoutSku] = useState<string | null>(null);
@@ -50,12 +56,14 @@ export function GameStore({ accessToken, open, onClose, onEquip }: { accessToken
 
   const load = async () => {
     if (!api) return setNotice("The city service is not connected yet.");
-    const [catalogResponse, walletResponse] = await Promise.all([
+    const [catalogResponse, walletResponse, campaignResponse] = await Promise.all([
       fetch(`${api}/api/store/catalog`),
       accessToken ? fetch(`${api}/api/store/me`, { headers: auth(accessToken) }) : Promise.resolve(null),
+      accessToken ? fetch(`${api}/api/sponsors/campaigns`, { headers: auth(accessToken) }) : Promise.resolve(null),
     ]);
     if (catalogResponse.ok) setCatalog(await catalogResponse.json() as Catalog);
     if (walletResponse?.ok) applyWallet(await walletResponse.json() as Wallet);
+    if (campaignResponse?.ok) setCampaigns(await campaignResponse.json() as Campaign[]);
   };
 
   useEffect(() => {
@@ -74,6 +82,7 @@ export function GameStore({ accessToken, open, onClose, onEquip }: { accessToken
         if (body.status === "completed") {
           applyWallet(body.wallet as Wallet);
           setNotice(body.sponsor_pending ? "Beacon paid for. It is waiting for a human review before it appears." : "Locker unlocked. Your new look is equipped.");
+          void load();
           window.history.replaceState({}, "", window.location.pathname);
         } else setNotice("Payment is still pending. We will only unlock it after verification.");
       })
@@ -148,6 +157,7 @@ export function GameStore({ accessToken, open, onClose, onEquip }: { accessToken
         </article>;
       })}</section>
       <section className="store-rules"><b>Fair-play promise</b>{catalog?.rules.map((rule) => <small key={rule}>• {rule}</small>)}</section>
+      {campaigns.length > 0 && <section className="campaign-report"><header><p className="kicker">YOUR CITY BEACONS</p><h3>What runners actually did.</h3></header>{campaigns.slice(0, 4).map((campaign) => <article key={campaign.id}><div><b>{campaign.title}</b><small>{campaign.area} · {campaignStateLabel(campaign)}</small></div><span>{campaignPerformance(campaign)}</span></article>)}<small className="campaign-report__note">Counted once per runner per day while the beacon is live.</small></section>}
       <section className="beacon-pitch"><span>▣</span><div><p className="kicker">FOR LOCAL BRANDS</p><h3>Put a beacon on the city board.</h3><small>Broad area only. Human review before it appears.</small></div><button disabled={!wallet?.payments_enabled} onClick={() => setSponsorOpen((value) => !value)}>{wallet?.payments_enabled ? "Book a beacon" : "Beacons soon"}</button></section>
       {checkoutSku && <form className="checkout-card" onSubmit={checkout}><button type="button" className="close" onClick={() => setCheckoutSku(null)} aria-label="Close checkout">×</button><p className="kicker">SECURE HOSTED CHECKOUT</p><h3>One last thing.</h3><small>Paystack needs an email for the receipt. It does not become your TerraRun sign-in.</small><input value={email} onChange={(event) => setEmail(event.target.value)} type="email" placeholder="Receipt email" required/><label><input type="checkbox" checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)}/> I am 18+ and understand this is a real-money cosmetic purchase.</label><button className="primary-action" disabled={busy === checkoutSku}>{busy === checkoutSku ? "Opening checkout" : "Continue to Paystack"}</button></form>}
       {sponsorOpen && <form className="checkout-card sponsor-form" onSubmit={sponsor}><button type="button" className="close" onClick={() => setSponsorOpen(false)} aria-label="Close city beacon form">×</button><p className="kicker">SPONSORED CITY BEACON</p><h3>Show your brand with the run.</h3><select name="sku">{catalog?.sponsor_packs.map((pack) => <option value={pack.sku} key={pack.sku}>{pack.name} · {naira(pack.amount_kobo)}</option>)}</select><select name="area"><option>Citywide</option><option>Yaba</option><option>Lekki</option><option>Surulere</option><option>Wuse</option><option>GRA</option></select><input name="title" maxLength={60} required placeholder="Beacon title"/><input name="tagline" maxLength={120} required placeholder="Short, friendly line"/><input name="landing_url" type="url" required placeholder="https://your-site.com"/><input name="image_url" type="url" placeholder="Optional https image URL"/><input value={email} onChange={(event) => setEmail(event.target.value)} type="email" placeholder="Receipt email" required/><label><input type="checkbox" checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)}/> I am 18+ and own the content I am submitting.</label><small>Payment reserves the beacon. A person reviews content before it is shown.</small><button className="primary-action" disabled={busy === "sponsor"}>{busy === "sponsor" ? "Opening checkout" : "Pay and submit for review"}</button></form>}
