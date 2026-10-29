@@ -34,7 +34,7 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 ## Social city
 
 - [x] DONE — City/area boards, approximate 15-minute-delayed Street Gist, Friday/Sunday events, direct ping-to-chat and public city chat.
-- [~] PARTIAL — Private squads and campus/estate/office/gym copy, protected squad chat, and basic boards exist; invitations and member-management controls remain.
+- [x] DONE — Private squads with campus/estate/office/gym copy, protected squad chat, basic boards, leader-sent username invitations with accept/decline, leader removal, voluntary leave, and automatic leadership handover; the last member leaving closes the crew.
 - [ ] TODO — Squad-versus-squad district challenges, relays and full friendly-rival receipts based on real ranking changes.
 - [~] PARTIAL — Chat now has blocking, message reports and a server-side sending limit; moderation review UI and audit workflows remain.
 - [~] PARTIAL — WhatsApp-native sharing uses the platform share sheet; add designed claim/replay images, download fallback and share attribution.
