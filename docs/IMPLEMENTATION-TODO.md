@@ -23,7 +23,7 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 
 ## Progression and retention
 
-- [x] DONE — Daily three-block quest, weekly expedition, first-move XP, squad weekly progress, limited Friday/Sunday drops, mystery reward, basic local identities.
+- [x] DONE — Rotating daily quest board: three quests drawn deterministically per runner and Lagos game day from a five-quest pool (claims, loops, distance, runs, first move), each banking its own XP once and reflected in the mission HUD, plus the weekly expedition, squad weekly progress, limited Friday/Sunday drops, mystery reward and basic local identities.
 - [x] DONE — Daily run streak derived from finished runs on Lagos game days: it stays live until the current day ends, forgives one missed day per streak, remembers an all-time best, and renders as a HUD chip that turns urgent when today has not moved yet and offers a fresh start when a streak lapses.
 - [~] PARTIAL — Distance milestones (1 km, 5 km, 10 km), verified distance personal bests, recovery-walk rewards and comeback rewards are now event-backed. Route-shape PBs remain.
 - [~] PARTIAL — Explorer/new-block tracking is event-backed. Landmark badges, selectable home district, sunset badge and consistency score remain.

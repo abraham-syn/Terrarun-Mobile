@@ -32,6 +32,8 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 const formatDuration = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
+type DailyQuest = { id: string; label: string; progress: number; target: number; xp: number; done: boolean };
+
 export function TerraRunApp() {
   const [location, setLocation] = useState<GeolocationPosition | null>(null);
   const [locationState, setLocationState] = useState<"finding" | "ready" | "blocked" | "idle">("finding");
@@ -39,7 +41,7 @@ export function TerraRunApp() {
   const [tip, setTip] = useState(tips[0]);
   const [loading, setLoading] = useState(true);
   const [splashStep, setSplashStep] = useState(0);
-  const [questProgress, setQuestProgress] = useState(0);
+  const [quests, setQuests] = useState<DailyQuest[]>([]);
   const [cityRank, setCityRank] = useState<number | null>(null);
   const [streak, setStreak] = useState<{ days: number; best: number; today: boolean; atRisk: boolean } | null>(null);
   const [currentSquadId, setCurrentSquadId] = useState<string | null>(null);
@@ -111,13 +113,13 @@ export function TerraRunApp() {
   const refreshGame = useCallback(async () => {
     if (!API_BASE_URL || !session) return;
     const headers = { Authorization: `Bearer ${session.access_token}` };
-    const [quests, stats] = await Promise.all([
+    const [questBoard, stats] = await Promise.all([
       fetch(`${API_BASE_URL}/api/game/quests`, { headers }),
       fetch(`${API_BASE_URL}/api/territory/stats`, { headers }),
     ]);
-    if (quests.ok) {
-      const data = await quests.json() as { daily: Array<{ id: string; progress: number }> };
-      setQuestProgress(data.daily.find((quest) => quest.id === "claim-three")?.progress ?? 0);
+    if (questBoard.ok) {
+      const data = await questBoard.json() as { daily: DailyQuest[] };
+      setQuests(data.daily);
     }
     if (stats.ok) {
       const data = await stats.json() as {
@@ -248,6 +250,9 @@ export function TerraRunApp() {
   }, [playFeedback, refreshGame, run.summary]);
 
   const distance = useMemo(() => (run.distanceMeters / 1000).toFixed(2), [run.distanceMeters]);
+  const nextQuest = quests.find((quest) => !quest.done) ?? null;
+  const shownQuest = nextQuest ?? quests[0] ?? null;
+  const questXp = quests.reduce((total, quest) => total + (quest.done ? quest.xp : 0), 0);
 
   if (loading) {
     const lesson = splashLessons[splashStep];
@@ -276,7 +281,7 @@ export function TerraRunApp() {
         <header className="game-hud">
           <Link className="wordmark" href="/"><span className="wordmark__mark">✦</span>terra<span>run</span></Link>
           <div className="hud-actions">
-            <span className="xp-chip"><b>CLAIM XP</b> ✦ {questProgress * 10}<small> XP</small></span>
+            <span className="xp-chip" title="XP banked from today's quests"><b>QUEST XP</b> ✦ {questXp}<small> XP</small></span>
             {streak && (streak.days > 0 || streak.best > 0) && (
               <span
                 className={`streak-chip${streak.days === 0 ? " streak-chip--lapsed" : streak.atRisk ? " streak-chip--risk" : ""}`}
@@ -293,11 +298,14 @@ export function TerraRunApp() {
         </header>
 
         <aside className="mission-hud">
-          <div className="mission-hud__eyebrow"><span className="pulse-dot" /> TODAY&apos;S GOAL <b>+120 XP</b></div>
-          <h1>{location ? "Claim 3 blocks." : "Find yourself."}</h1>
-          <p>{location ? `${Math.max(0, 3 - questProgress)} more to go.` : "Turn on location."}</p>
-          <div className="mission-hud__progress"><span style={{ width: `${Math.min(100, questProgress / 3 * 100)}%` }} /></div>
-          <small>{questProgress}/3 claimed · +120 XP</small>
+          <div className="mission-hud__eyebrow"><span className="pulse-dot" /> TODAY&apos;S QUEST {nextQuest ? <b>+{nextQuest.xp} XP</b> : quests.length ? <b>BOARD CLEARED</b> : null}</div>
+          <h1>{!location ? "Find yourself." : nextQuest ? nextQuest.label : quests.length ? "Today is cleared." : "Loading today's board."}</h1>
+          <p>{!location ? "Turn on location." : nextQuest ? `${Math.max(0, nextQuest.target - nextQuest.progress)} more to go.` : "Every quest is banked. A fresh board lands tomorrow."}</p>
+          <div className="mission-hud__progress"><span style={{ width: `${shownQuest ? Math.min(100, shownQuest.progress / shownQuest.target * 100) : 0}%` }} /></div>
+          <small>{shownQuest ? `${shownQuest.progress}/${shownQuest.target} · +${shownQuest.xp} XP${shownQuest.done ? " banked" : ""}` : "Board syncing…"}</small>
+          <div className="mission-hud__quests" aria-label="Today's quests">
+            {quests.map((quest) => <span key={quest.id} className={quest.done ? "is-done" : quest.id === nextQuest?.id ? "is-active" : ""} title={quest.label} />)}
+          </div>
           <ClaimSparkle active={run.isRunning} />
         </aside>
 
