@@ -43,7 +43,7 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 
 - [x] DONE — Funnel events for onboarding, first GPS fix, first claim, first loop, first squad interaction and week-one return.
 - [~] PARTIAL — 30 notification templates and browser-push endpoint; wire every template to a real event, add frequency caps/preferences, and device-level delivery tests.
-- [~] PARTIAL — Recovery, comeback, personal-best, explorer, milestones, reclaimed territory, and daily/weekly ready moments are now event-backed; rank changes and area heat remain.
+- [~] PARTIAL — Recovery, comeback, personal-best, explorer, milestones, reclaimed territory, daily/weekly ready moments and city-board rank changes are now event-backed; area heat remains.
 - [ ] TODO — Product dashboard/cohort retention reporting and alerting based on the captured analytics.
 
 ## Visual and interaction quality
