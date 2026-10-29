@@ -14,10 +14,38 @@ function vapidBytes(key: string) {
   return Uint8Array.from(raw, (char) => char.charCodeAt(0));
 }
 
+type Preferences = { streak_reminders: boolean; rival_alerts: boolean };
+
 export function PwaControls({ accessToken, compact = false }: { accessToken?: string; compact?: boolean }) {
   const [installEvent, setInstallEvent] = useState<InstallEvent | null>(deferredInstallEvent);
   const [online, setOnline] = useState(true);
   const [status, setStatus] = useState("");
+  const [preferences, setPreferences] = useState<Preferences | null>(null);
+
+  useEffect(() => {
+    if (!api || !accessToken) { setPreferences(null); return; }
+    let cancelled = false;
+    fetch(`${api}/api/push/preferences`, { headers: { Authorization: `Bearer ${accessToken}` } })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data: Preferences | null) => { if (!cancelled) setPreferences(data); })
+      .catch(() => { if (!cancelled) setPreferences(null); });
+    return () => { cancelled = true; };
+  }, [accessToken]);
+
+  async function savePreference(key: keyof Preferences, value: boolean) {
+    if (!api || !accessToken || !preferences) return;
+    const next = { ...preferences, [key]: value };
+    setPreferences(next);
+    const response = await fetch(`${api}/api/push/preferences`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify(next),
+    });
+    if (!response.ok) {
+      setPreferences(preferences);
+      setStatus("That preference could not be saved. Try again.");
+    }
+  }
 
   useEffect(() => {
     setOnline(navigator.onLine);
@@ -62,6 +90,12 @@ export function PwaControls({ accessToken, compact = false }: { accessToken?: st
   return <section className="pwa-controls" aria-label="App and alert controls">
     <div><span className={`network-dot ${online ? "network-dot--online" : ""}`} /> <b>{online ? "Live city link" : "Offline map mode"}</b><small>{online ? "Your map reconnects automatically." : "Claims wait for a reliable connection."}</small></div>
     <div className="pwa-controls__actions"><button onClick={() => void install()}>↓ Install app</button><button onClick={() => void enableAlerts()}>✦ Turn on alerts</button></div>
+    {preferences && <div className="push-prefs" aria-label="Alert preferences">
+      <b>What may ping you</b>
+      <label><input type="checkbox" checked={preferences.streak_reminders} onChange={(event) => void savePreference("streak_reminders", event.target.checked)} /> Streak reminders</label>
+      <label><input type="checkbox" checked={preferences.rival_alerts} onChange={(event) => void savePreference("rival_alerts", event.target.checked)} /> Rival alerts</label>
+      <small>In-app city updates always stay on. Alerts rest between 9 pm and 7 am.</small>
+    </div>}
     {status && <p>{status}</p>}
   </section>;
 }

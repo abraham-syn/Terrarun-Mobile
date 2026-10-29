@@ -42,7 +42,7 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 ## Notifications and analytics
 
 - [x] DONE — Funnel events for onboarding, first GPS fix, first claim, first loop, first squad interaction and week-one return.
-- [~] PARTIAL — 30 notification templates and browser-push endpoint; wire every template to a real event, add frequency caps/preferences, and device-level delivery tests.
+- [~] PARTIAL — 31 notification templates, browser push, per-runner preferences (streak reminders and rival alerts are separate switches), a three-per-day interruption cap and a secret-protected daily streak reminder now exist. Wiring the remaining templates and device-level delivery tests remain.
 - [~] PARTIAL — Recovery, comeback, personal-best, explorer, milestones, reclaimed territory, daily/weekly ready moments and city-board rank changes are now event-backed; area heat remains.
 - [ ] TODO — Product dashboard/cohort retention reporting and alerting based on the captured analytics.
 
