@@ -23,7 +23,8 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 ## Progression and retention
 
 - [x] DONE — Daily three-block quest, weekly expedition, first-move XP, squad weekly progress, limited Friday/Sunday drops, mystery reward, basic local identities.
-- [~] PARTIAL — Distance milestones (1 km, 5 km, 10 km), verified distance personal bests, recovery-walk rewards and comeback rewards are now event-backed. Route-shape PBs and gentle streak protection remain.
+- [x] DONE — Daily run streak derived from finished runs on Lagos game days: it stays live until the current day ends, forgives one missed day per streak, remembers an all-time best, and renders as a HUD chip that turns urgent when today has not moved yet and offers a fresh start when a streak lapses.
+- [~] PARTIAL — Distance milestones (1 km, 5 km, 10 km), verified distance personal bests, recovery-walk rewards and comeback rewards are now event-backed. Route-shape PBs remain.
 - [~] PARTIAL — Explorer/new-block tracking is event-backed. Landmark badges, selectable home district, sunset badge and consistency score remain.
 - [ ] TODO — Fog-of-war exploration, personal territory scrapbook, rotating community routes and squad relays.
 - [~] PARTIAL — Community-distance meter; add the actual unlocked city-map visual/reward and lifecycle reset.
@@ -41,7 +42,7 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 
 - [x] DONE — Funnel events for onboarding, first GPS fix, first claim, first loop, first squad interaction and week-one return.
 - [~] PARTIAL — 30 notification templates and browser-push endpoint; wire every template to a real event, add frequency caps/preferences, and device-level delivery tests.
-- [~] PARTIAL — Recovery, comeback, personal-best, explorer, milestones, reclaimed territory, and daily/weekly ready moments are now event-backed; rank changes, area heat and streak protection remain.
+- [~] PARTIAL — Recovery, comeback, personal-best, explorer, milestones, reclaimed territory, and daily/weekly ready moments are now event-backed; rank changes and area heat remain.
 - [ ] TODO — Product dashboard/cohort retention reporting and alerting based on the captured analytics.
 
 ## Visual and interaction quality

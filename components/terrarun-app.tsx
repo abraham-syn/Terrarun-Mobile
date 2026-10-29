@@ -41,6 +41,7 @@ export function TerraRunApp() {
   const [splashStep, setSplashStep] = useState(0);
   const [questProgress, setQuestProgress] = useState(0);
   const [cityRank, setCityRank] = useState<number | null>(null);
+  const [streak, setStreak] = useState<{ days: number; best: number; today: boolean; atRisk: boolean } | null>(null);
   const [currentSquadId, setCurrentSquadId] = useState<string | null>(null);
   const [selectedRival, setSelectedRival] = useState<MapRival | null>(null);
   const [celebration, setCelebration] = useState<GameNotice | null>(null);
@@ -118,7 +119,18 @@ export function TerraRunApp() {
       const data = await quests.json() as { daily: Array<{ id: string; progress: number }> };
       setQuestProgress(data.daily.find((quest) => quest.id === "claim-three")?.progress ?? 0);
     }
-    if (stats.ok) setCityRank((await stats.json() as { city_rank: number }).city_rank);
+    if (stats.ok) {
+      const data = await stats.json() as {
+        city_rank: number; streak_days?: number; streak_best?: number; streak_today?: boolean; streak_at_risk?: boolean;
+      };
+      setCityRank(data.city_rank);
+      setStreak({
+        days: data.streak_days ?? 0,
+        best: data.streak_best ?? 0,
+        today: data.streak_today ?? false,
+        atRisk: data.streak_at_risk ?? false,
+      });
+    }
   }, [session]);
 
   const { run, start, stop, resume, discard, dismissSummary } = useRunTracker({
@@ -231,8 +243,9 @@ export function TerraRunApp() {
   useEffect(() => {
     if (!run.summary) return;
     playFeedback("finish");
+    void refreshGame();
     setCelebration({ id: `saved-${Date.now()}`, title: gameCopy.saved.title, body: run.summary.claimed || run.summary.enclosed ? `${run.summary.claimed + run.summary.enclosed} blocks changed colour. +${run.summary.xp} XP saved.` : gameCopy.saved.body, tone: "prize", xp: run.summary.xp });
-  }, [playFeedback, run.summary]);
+  }, [playFeedback, refreshGame, run.summary]);
 
   const distance = useMemo(() => (run.distanceMeters / 1000).toFixed(2), [run.distanceMeters]);
 
@@ -264,6 +277,14 @@ export function TerraRunApp() {
           <Link className="wordmark" href="/"><span className="wordmark__mark">✦</span>terra<span>run</span></Link>
           <div className="hud-actions">
             <span className="xp-chip"><b>CLAIM XP</b> ✦ {questProgress * 10}<small> XP</small></span>
+            {streak && (streak.days > 0 || streak.best > 0) && (
+              <span
+                className={`streak-chip${streak.days === 0 ? " streak-chip--lapsed" : streak.atRisk ? " streak-chip--risk" : ""}`}
+                title={`${streak.days === 0 ? gameCopy.streak_broken.title : streak.atRisk ? gameCopy.streak_risk.title : `${streak.days}-day streak.`} Best: ${streak.best}.`}
+              >
+                <b>✦</b>{streak.days > 0 && <span>{streak.days}</span>}<small>{streak.days === 0 ? "START AGAIN" : streak.atRisk ? "RUN TODAY" : "DAY STREAK"}</small>
+              </span>
+            )}
             <button className="sound-toggle" onClick={() => { armFeedback(); toggleSound(); }} aria-pressed={soundOn} aria-label={soundOn ? "Turn game sounds off" : "Turn game sounds on"}>{soundOn ? "♬" : "♩"}</button>
             <button className="sound-toggle sound-toggle--vib" onClick={() => { armFeedback(); toggleHaptics(); }} aria-pressed={hapticsOn} aria-label={hapticsOn ? "Turn vibrations off" : "Turn vibrations on"}>≈</button>
             <RunnerAvatar seed={session?.user.username ?? "terrarun-runner"} size={38} />
