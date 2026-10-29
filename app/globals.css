@@ -124,4 +124,12 @@
 .mission-hud__quests span { width:9px; height:9px; border:2px solid var(--game-ink); border-radius:999px; background:var(--game-mist); }
 .mission-hud__quests span.is-active { background:var(--game-signal); transform:scale(1.25); }
 .mission-hud__quests span.is-done { background:var(--territory-mine); }
+
+/* A runner's own colour, held one day at a time. */
+.defence-strip { display:grid; grid-template-columns:1fr auto; gap:10px; align-items:center; margin:0 0 14px; padding:12px 14px; border:var(--game-border); border-radius:14px; background:var(--game-paper); box-shadow:3px 3px 0 var(--game-ink); }
+.defence-strip > div { display:grid; gap:2px; min-width:0; }
+.defence-strip span { font-size:.55rem; font-weight:900; letter-spacing:.08em; color:var(--muted); }
+.defence-strip b { font-size:1.05rem; line-height:1.1; }
+.defence-strip small { font-size:.62rem; color:var(--muted); }
+.defence-strip i { font-size:1.5rem; font-style:normal; }
 @media (prefers-reduced-motion:reduce) { .mission-hud__quests span.is-active { transform:none; } }
