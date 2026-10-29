@@ -28,7 +28,7 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 - [~] PARTIAL — Distance milestones (1 km, 5 km, 10 km), verified distance personal bests, recovery-walk rewards and comeback rewards are now event-backed. Route-shape PBs remain.
 - [~] PARTIAL — Explorer/new-block tracking is event-backed. Landmark badges, selectable home district, sunset badge and consistency score remain.
 - [ ] TODO — Fog-of-war exploration, personal territory scrapbook, rotating community routes and squad relays.
-- [~] PARTIAL — Community-distance meter; add the actual unlocked city-map visual/reward and lifecycle reset.
+- [x] DONE — Weekly citywide distance goal: 500 km of finished runs unlocks a golden map bloom and pays 50 Scout Tokens once a week to every runner who moved, announced in the pulse, with the reset date shown on the city sheet.
 - [x] DONE — Personal defence streak: re-running your own ground records verified defends with a small capped XP reward, feeds a defence streak that stays live until the day ends, shows on the board sheet, and banks 3/7/14/30-day milestones once each. A 30-strength block still takes two verified attack passes to flip; squad defence keeps its separate seven-day shared reward.
 
 ## Social city
