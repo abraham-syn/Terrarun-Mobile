@@ -41,7 +41,7 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 - [x] DONE — Private squads with campus/estate/office/gym copy, protected squad chat, basic boards, leader-sent username invitations with accept/decline, leader removal, voluntary leave, and automatic leadership handover; the last member leaving closes the crew.
 - [x] DONE — Weekly crew rivalries: a leader names one public rival, both crews see the same head-to-head from land held this week, and every member gets one receipt when their crew moves ahead.
 - [x] DONE — Chat has blocking, message reports, a server-side sending limit and an operator review desk at /ops: reports are queued with context, a reviewed decision (REMOVE/DISMISS) is recorded with its timestamp, and a removed message leaves every channel feed without deleting the audit trail.
-- [~] PARTIAL — WhatsApp-native sharing uses the platform share sheet; add designed claim/replay images, download fallback and share attribution.
+- [x] DONE — WhatsApp-native sharing: a drawn run-receipt card (hex field, blocks, distance, district and the runner's handle) goes out through the platform share sheet as a real image file, with an automatic download when the browser cannot share and the share link tagged `ref=share&via=<handle>` so a shared card can be attributed back to its runner.
 
 ## Notifications and analytics
 
