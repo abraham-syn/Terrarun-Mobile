@@ -44,6 +44,9 @@ type Analytics = {
   totals: { new_runners_30d: number; runs_7d: number };
 };
 
+type AlertRow = { code: string; severity: string; title: string; detail: string; value: number; threshold: number };
+type AlertBoard = { checked_at: string; status: "ok" | "attention"; alerts: AlertRow[] };
+
 const FUNNEL_LABELS: Record<string, string> = {
   onboarding_completed: "Onboarded",
   first_gps_fix: "First GPS fix",
@@ -58,6 +61,7 @@ export function OpsConsole() {
   const [reports, setReports] = useState<Report[] | null>(null);
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
+  const [alerts, setAlerts] = useState<AlertBoard | null>(null);
   const [flagged, setFlagged] = useState<IntegrityRow[] | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -69,34 +73,36 @@ export function OpsConsole() {
     setError("");
     setStatus("Checking the desk…");
     const headers = { Authorization: `Bearer ${key}` };
-    const [queue, beacons, pulse, integrity] = await Promise.all([
+    const [queue, beacons, pulse, integrity, thresholds] = await Promise.all([
       fetch(`${api}/api/moderation/reports`, { headers }),
       fetch(`${api}/api/sponsors/review`, { headers }),
       fetch(`${api}/api/ops/analytics`, { headers }),
       fetch(`${api}/api/ops/integrity`, { headers }),
+      fetch(`${api}/api/ops/alerts`, { headers }),
     ]);
-    const statuses = [queue.status, beacons.status, pulse.status, integrity.status];
-    if (statuses.includes(503)) {
+    const statuses = [queue.status, beacons.status, pulse.status, integrity.status, thresholds.status];
+    const reset = () => {
       setReports(null);
       setCampaigns(null);
       setAnalytics(null);
+      setAlerts(null);
       setFlagged(null);
       setStatus("");
+    };
+    if (statuses.includes(503)) {
+      reset();
       setError("The backend has no ADMIN_SECRET yet, so review is switched off.");
     } else if (statuses.includes(401)) {
-      setReports(null);
-      setCampaigns(null);
-      setAnalytics(null);
-      setFlagged(null);
-      setStatus("");
+      reset();
       setError("That operator secret was not accepted.");
-    } else if (!queue.ok || !beacons.ok || !pulse.ok || !integrity.ok) {
+    } else if (!queue.ok || !beacons.ok || !pulse.ok || !integrity.ok || !thresholds.ok) {
       setStatus("");
       setError("The review desk could not be reached. Try again in a moment.");
     } else {
       setReports(await queue.json() as Report[]);
       setCampaigns(await beacons.json() as Campaign[]);
       setAnalytics(await pulse.json() as Analytics);
+      setAlerts(await thresholds.json() as AlertBoard);
       setFlagged(await integrity.json() as IntegrityRow[]);
       window.localStorage.setItem(SECRET_KEY, key);
       setStatus("Desk is live.");
@@ -138,7 +144,7 @@ export function OpsConsole() {
         <Link className="wordmark" href="/"><span className="wordmark__mark">⬡</span><span>TerraRun</span></Link>
         <p className="kicker">OPERATOR DESK</p>
         <h1>Review what runners flag.</h1>
-        <p className="ops-head__sub">Two queues, one secret. Every decision is recorded, and removing a message takes it out of every channel without erasing the report trail.</p>
+        <p className="ops-head__sub">Four queues, one secret. Every decision is recorded, and removing a message takes it out of every channel without erasing the report trail.</p>
         <form className="ops-unlock" onSubmit={(event) => { event.preventDefault(); void load(secret.trim()); }}>
           <input
             type="password"
@@ -155,6 +161,31 @@ export function OpsConsole() {
         {error && <p className="ops-error" role="alert">{error}</p>}
         {status && !error && <p className="ops-status">{status}</p>}
       </header>
+
+      {alerts && (
+        <section className={alerts.status === "attention" ? "ops-alerts is-attention" : "ops-alerts"} aria-live="polite">
+          <div className="ops-card__head">
+            <div>
+              <p className="kicker">RETENTION ALERTS</p>
+              <h2>{alerts.status === "attention" ? "A threshold is broken." : "Every threshold holds."}</h2>
+            </div>
+            <span className="ops-count">{alerts.alerts.length || "OK"}</span>
+          </div>
+          {alerts.alerts.length === 0
+            ? <p className="ops-empty">Daily actives, day-1 return and the onboarding funnel are all inside their floors.</p>
+            : (
+              <ul className="ops-alerts__list">
+                {alerts.alerts.map((alert) => (
+                  <li key={alert.code}>
+                    <b>{alert.title}</b>
+                    <span>{alert.detail}</span>
+                    <small>measured {alert.value} · floor {alert.threshold}</small>
+                  </li>
+                ))}
+              </ul>
+            )}
+        </section>
+      )}
 
       {analytics && (
         <section className="ops-analytics">

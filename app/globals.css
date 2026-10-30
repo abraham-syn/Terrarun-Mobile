@@ -302,3 +302,12 @@ html[data-city-bloom="true"] .map-atmosphere::after { position:absolute; inset:0
 .scrapbook__areas span { font-size:.64rem; font-weight:900; }
 .scrapbook__areas small { color:var(--muted); font-size:.56rem; font-weight:800; }
 .scrapbook__since { color:var(--muted); font-size:.62rem; font-weight:800; }
+
+.ops-alerts { margin:0 0 18px; padding:14px 16px; border:var(--game-border); border-radius:14px; background:var(--game-paper); box-shadow:4px 4px 0 var(--game-ink); }
+.ops-alerts.is-attention { border-color:var(--territory-rival-dark); box-shadow:4px 4px 0 var(--territory-rival-dark); background:#fff5f6; }
+.ops-alerts h2 { margin:0; font-size:1rem; letter-spacing:-.03em; }
+.ops-alerts__list { display:grid; gap:8px; margin:10px 0 0; padding:0; list-style:none; }
+.ops-alerts__list li { display:grid; gap:2px; padding:9px 11px; border:2px solid var(--territory-rival-dark); border-radius:10px; background:#fff; }
+.ops-alerts__list b { font-size:.8rem; color:var(--territory-rival-dark); }
+.ops-alerts__list span { font-size:.66rem; font-weight:800; }
+.ops-alerts__list small { color:var(--muted); font-size:.58rem; font-weight:900; letter-spacing:.04em; text-transform:uppercase; }
