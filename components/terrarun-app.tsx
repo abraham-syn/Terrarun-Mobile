@@ -46,6 +46,7 @@ export function TerraRunApp() {
   const [streak, setStreak] = useState<{ days: number; best: number; today: boolean; atRisk: boolean } | null>(null);
   const [defence, setDefence] = useState<{ days: number; best: number; today: boolean } | null>(null);
   const [consistency, setConsistency] = useState<number | null>(null);
+  const [level, setLevel] = useState<{ level: number; level_xp: number; next_level_xp: number } | null>(null);
   const [currentSquadId, setCurrentSquadId] = useState<string | null>(null);
   const [selectedRival, setSelectedRival] = useState<MapRival | null>(null);
   const [celebration, setCelebration] = useState<GameNotice | null>(null);
@@ -127,6 +128,7 @@ export function TerraRunApp() {
       const data = await stats.json() as {
         city_rank: number; streak_days?: number; streak_best?: number; streak_today?: boolean; streak_at_risk?: boolean;
         defence_days?: number; defence_best?: number; defence_today?: boolean; consistency?: number;
+        level?: number; level_xp?: number; next_level_xp?: number;
       };
       setCityRank(data.city_rank);
       setStreak({
@@ -141,6 +143,7 @@ export function TerraRunApp() {
         today: data.defence_today ?? false,
       });
       setConsistency(data.consistency ?? 0);
+      setLevel({ level: data.level ?? 1, level_xp: data.level_xp ?? 0, next_level_xp: data.next_level_xp ?? 500 });
     }
   }, [session]);
 
@@ -365,7 +368,7 @@ export function TerraRunApp() {
             else if (!run.isRunning) void start();
           }}
         />}
-        <GameHub accessToken={session?.access_token} userId={session?.user.id} currentSquadId={currentSquadId} latestRun={run.summary ? { claimed: run.summary.claimed, enclosed: run.summary.enclosed, distanceMeters: run.distanceMeters } : null} defence={defence} consistency={consistency} onSquadInteraction={() => trackMilestone("first_squad_interaction")} />
+        <GameHub accessToken={session?.access_token} userId={session?.user.id} currentSquadId={currentSquadId} latestRun={run.summary ? { claimed: run.summary.claimed, enclosed: run.summary.enclosed, distanceMeters: run.distanceMeters } : null} defence={defence} consistency={consistency} level={level} onSquadInteraction={() => trackMilestone("first_squad_interaction")} />
         <PwaControls accessToken={session?.access_token} compact />
       </section>
     </main>
