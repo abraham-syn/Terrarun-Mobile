@@ -223,3 +223,15 @@ html[data-city-bloom="true"] .map-atmosphere::after { position:absolute; inset:0
 .ops-actions button:disabled { color:var(--muted); background:var(--game-mist); cursor:not-allowed; }
 .ops-actions .ops-remove { background:var(--territory-rival); color:#fff; }
 .ops-actions .ops-approve { background:var(--game-signal); box-shadow:2px 2px 0 var(--game-ink); }
+
+.district-cup { display:grid; gap:8px; margin:0 0 14px; padding:12px; border:2px solid var(--game-ink); border-radius:12px; background:var(--game-paper); }
+.district-cup__head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.district-cup__head span { font-size:.55rem; font-weight:1000; letter-spacing:.1em; }
+.district-cup__head small { color:var(--muted); font-size:.58rem; font-weight:800; }
+.district-cup ol { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+.district-cup li { display:grid; grid-template-columns:30px 1fr; align-items:center; gap:8px; padding:8px 10px; border:2px solid var(--game-ink); border-radius:10px; background:var(--game-mist); }
+.district-cup li.is-mine { background:var(--game-signal); box-shadow:2px 2px 0 var(--game-ink); }
+.district-cup li>b { font-size:.74rem; font-weight:1000; }
+.district-cup li span { font-size:.78rem; font-weight:950; }
+.district-cup li span small { display:block; margin-top:1px; color:var(--muted); font-size:.6rem; font-weight:800; }
+.district-cup>small { color:var(--muted); font-size:.64rem; font-weight:800; line-height:1.35; }

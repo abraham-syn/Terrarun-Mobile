@@ -15,7 +15,7 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 - [x] DONE — GPS run sessions, route trails, loop-fill territory claims, reclaiming, territory strength and forgiving decay.
 - [x] DONE — One H3 resolution-11 grid for route and loop claims, read endpoints that never rewrite territory, and lazy decay projected identically by the leaderboard, stats panel, city overview and squad boards.
 - [x] DONE — Purple self territory, red rival territory, dull unclaimed territory, owner tags, rival map markers and direct pings.
-- [~] PARTIAL — Leaderboard ranks verified territory blocks and uses XP as a tie-breaker; city and five area boards support all-time/weekly views, and the squads panel carries a weekly city crew board ranked by land squads still hold. District challenges and relay formatting remain.
+- [~] PARTIAL — Leaderboard ranks verified territory blocks and uses XP as a tie-breaker; city and five area boards support all-time/weekly views, the squads panel carries a weekly city crew board ranked by land squads still hold, and the board sheet shows a weekly district cup that ranks the five areas by ground still held, with your district's gap to the leader. Relay formatting remains.
 - [x] DONE — Weekly divisions place a runner by last week's verified XP into Bronze, Silver, Gold, Platinum or Diamond, rank them against the runners who share that division this week, and print exactly how much XP promotes them on Monday. The division holds all week, so nobody is dropped into a different race mid-week.
 - [~] PARTIAL — Anti-cheat validates accuracy, timestamps, impossible jumps and pace at intake, and scores each stored trail for replay, backwards clocks and impossible sustained pace. Device-integrity signals and an abuse review queue remain.
 - [~] PARTIAL — Offline shell and resumable run state; add durable encrypted location queue, idempotent server reconciliation and conflict recovery.
@@ -35,7 +35,7 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 
 - [x] DONE — City/area boards, approximate 15-minute-delayed Street Gist, Friday/Sunday events, direct ping-to-chat and public city chat.
 - [x] DONE — Private squads with campus/estate/office/gym copy, protected squad chat, basic boards, leader-sent username invitations with accept/decline, leader removal, voluntary leave, and automatic leadership handover; the last member leaving closes the crew.
-- [~] PARTIAL — Weekly crew rivalries: a leader names one public rival, both crews see the same head-to-head from land held this week, and every member gets one receipt when their crew moves ahead. District-wide challenges and relay formatting remain.
+- [~] PARTIAL — Weekly crew rivalries: a leader names one public rival, both crews see the same head-to-head from land held this week, and every member gets one receipt when their crew moves ahead. Squad-to-squad relay formatting remains.
 - [x] DONE — Chat has blocking, message reports, a server-side sending limit and an operator review desk at /ops: reports are queued with context, a reviewed decision (REMOVE/DISMISS) is recorded with its timestamp, and a removed message leaves every channel feed without deleting the audit trail.
 - [~] PARTIAL — WhatsApp-native sharing uses the platform share sheet; add designed claim/replay images, download fallback and share attribution.
 
@@ -57,7 +57,7 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 ## Revenue and operations
 
 - [x] DONE — Cosmetic-only locker, earned non-cash Scout Tokens, Paystack checkout adapter, review-first city beacon data model.
-- [~] PARTIAL — Payments and beacon booking UI exist; production Paystack keys, webhook verification, refund/support flows and payment reconciliation remain unfinished.
+- [~] PARTIAL — Payments and beacon booking UI exist, and a signed Paystack webhook delivers each paid purchase exactly once even when the runner closes the checkout tab. Production Paystack keys, refund/support flows and payment reconciliation reporting remain unfinished.
 - [ ] BLOCKED — Cash earnings/withdrawals: requires jurisdiction-specific legal review, KYC/AML, tax, fraud controls, regulated payment-provider approval and product rules. It must not be shipped as an informal “earn money” feature.
 - [~] PARTIAL — Beacon impressions and clicks count once per runner per Lagos game day, owners see impressions/clicks/CTR in the locker, and the operator desk at /ops approves or rejects pending beacons before their paid window starts. Advertiser contracts remain.
 
