@@ -242,3 +242,14 @@ html[data-city-bloom="true"] .map-atmosphere::after { position:absolute; inset:0
 .level-strip b { font-size:1.05rem; line-height:1.1; }
 .level-strip small { font-size:.62rem; color:var(--muted); }
 .level-strip progress { width:72px; height:14px; accent-color:var(--game-ink); }
+
+.scrapbook { display:grid; gap:8px; margin:14px 0 0; padding:12px; border:2px solid var(--game-ink); border-radius:12px; background:var(--game-paper); }
+.scrapbook__head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.scrapbook__head span { font-size:.55rem; font-weight:1000; letter-spacing:.1em; }
+.scrapbook__head small { color:var(--muted); font-size:.6rem; font-weight:800; }
+.scrapbook__areas { display:grid; grid-template-columns:repeat(auto-fit,minmax(96px,1fr)); gap:7px; }
+.scrapbook__areas article { display:grid; gap:1px; padding:8px 9px; border:2px solid var(--game-ink); border-radius:10px; background:var(--game-mist); }
+.scrapbook__areas b { font-size:.76rem; }
+.scrapbook__areas span { font-size:.64rem; font-weight:900; }
+.scrapbook__areas small { color:var(--muted); font-size:.56rem; font-weight:800; }
+.scrapbook__since { color:var(--muted); font-size:.62rem; font-weight:800; }
