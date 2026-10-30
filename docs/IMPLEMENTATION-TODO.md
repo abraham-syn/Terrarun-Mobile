@@ -36,7 +36,7 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 - [x] DONE — City/area boards, approximate 15-minute-delayed Street Gist, Friday/Sunday events, direct ping-to-chat and public city chat.
 - [x] DONE — Private squads with campus/estate/office/gym copy, protected squad chat, basic boards, leader-sent username invitations with accept/decline, leader removal, voluntary leave, and automatic leadership handover; the last member leaving closes the crew.
 - [~] PARTIAL — Weekly crew rivalries: a leader names one public rival, both crews see the same head-to-head from land held this week, and every member gets one receipt when their crew moves ahead. District-wide challenges and relay formatting remain.
-- [~] PARTIAL — Chat now has blocking, message reports and a server-side sending limit; moderation review UI and audit workflows remain.
+- [x] DONE — Chat has blocking, message reports, a server-side sending limit and an operator review desk at /ops: reports are queued with context, a reviewed decision (REMOVE/DISMISS) is recorded with its timestamp, and a removed message leaves every channel feed without deleting the audit trail.
 - [~] PARTIAL — WhatsApp-native sharing uses the platform share sheet; add designed claim/replay images, download fallback and share attribution.
 
 ## Notifications and analytics
@@ -59,7 +59,7 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 - [x] DONE — Cosmetic-only locker, earned non-cash Scout Tokens, Paystack checkout adapter, review-first city beacon data model.
 - [~] PARTIAL — Payments and beacon booking UI exist; production Paystack keys, webhook verification, refund/support flows and payment reconciliation remain unfinished.
 - [ ] BLOCKED — Cash earnings/withdrawals: requires jurisdiction-specific legal review, KYC/AML, tax, fraud controls, regulated payment-provider approval and product rules. It must not be shipped as an informal “earn money” feature.
-- [~] PARTIAL — Beacon impressions and clicks count once per runner per Lagos game day, owners see impressions/clicks/CTR in the locker, and approval (secret-guarded review queue) starts the paid pack window. Advertiser contracts and a browser review dashboard remain.
+- [~] PARTIAL — Beacon impressions and clicks count once per runner per Lagos game day, owners see impressions/clicks/CTR in the locker, and the operator desk at /ops approves or rejects pending beacons before their paid window starts. Advertiser contracts remain.
 
 ## Delivery hygiene
 

@@ -191,3 +191,35 @@ html[data-city-bloom="true"] .map-atmosphere::after { position:absolute; inset:0
 .consistency-strip small { font-size:.62rem; color:var(--muted); }
 .consistency-strip progress { width:56px; height:14px; accent-color:var(--game-ink); }
 @media (prefers-reduced-motion:reduce) { .mission-hud__quests span.is-active { transform:none; } }
+
+/* Operator desk: two review queues, one secret, no game chrome. */
+.ops-page { min-height:100dvh; padding:clamp(20px,5vw,56px); background:var(--game-canvas); }
+.ops-head { max-width:920px; margin:0 auto 28px; }
+.ops-head .wordmark { display:inline-flex; margin-bottom:26px; }
+.ops-head h1 { margin:8px 0 6px; font-size:clamp(1.9rem,5vw,2.9rem); line-height:.98; letter-spacing:-.07em; }
+.ops-head__sub { max-width:620px; margin:0 0 18px; color:var(--muted); font-size:.86rem; font-weight:650; }
+.ops-unlock { display:flex; flex-wrap:wrap; gap:10px; max-width:560px; }
+.ops-unlock input { min-width:0; flex:1; border:var(--game-border); border-radius:12px; padding:12px 14px; background:var(--game-paper); outline-color:var(--game-signal); }
+.ops-unlock .primary-action { border:var(--game-border); border-radius:999px; padding:12px 18px; background:var(--game-signal); box-shadow:3px 3px 0 var(--game-ink); cursor:pointer; }
+.ops-unlock .primary-action:disabled { color:var(--muted); background:var(--game-mist); box-shadow:none; cursor:not-allowed; }
+.ops-error,.ops-status { max-width:620px; margin:12px 0 0; padding:10px 13px; border:var(--game-border); background:var(--game-paper); box-shadow:3px 3px 0 var(--game-ink); font-size:.78rem; font-weight:850; }
+.ops-error { background:#ffe3e8; }
+.ops-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:18px; max-width:1120px; margin:0 auto; }
+.ops-card { padding:18px; border:var(--game-border); border-radius:18px; background:var(--game-paper); box-shadow:var(--game-shadow); }
+.ops-card__head { display:flex; align-items:start; justify-content:space-between; gap:12px; margin-bottom:14px; }
+.ops-card__head h2 { margin:4px 0 0; font-size:1.12rem; letter-spacing:-.045em; }
+.ops-count { min-width:38px; padding:6px 8px; border:2px solid var(--game-ink); border-radius:10px; background:var(--game-mist); font-size:.9rem; font-weight:1000; text-align:center; }
+.ops-empty { margin:0; padding:22px 14px; border:2px dashed var(--game-ink); border-radius:12px; color:var(--muted); background:var(--game-mist); font-size:.8rem; font-weight:800; text-align:center; }
+.ops-list { display:grid; gap:10px; margin:0; padding:0; list-style:none; }
+.ops-report { display:grid; gap:9px; padding:12px; border:2px solid var(--game-ink); border-radius:12px; background:var(--game-mist); }
+.ops-report__meta { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:6px; }
+.ops-report__meta b { font-size:.72rem; letter-spacing:.07em; }
+.ops-report__meta small { color:var(--muted); font-size:.66rem; font-weight:800; }
+.ops-report blockquote { margin:0; padding:9px 11px; border-left:4px solid var(--territory-rival); border-radius:0 10px 10px 0; background:var(--game-paper); font-size:.8rem; }
+.ops-beacon-line { margin:0; font-size:.8rem; font-weight:700; }
+.ops-beacon-link { overflow-wrap:anywhere; color:var(--territory-mine-dark); font-size:.7rem; font-weight:800; }
+.ops-actions { display:flex; flex-wrap:wrap; gap:7px; }
+.ops-actions button { border:2px solid var(--game-ink); border-radius:999px; padding:8px 12px; background:var(--game-paper); font-size:.68rem; font-weight:950; cursor:pointer; }
+.ops-actions button:disabled { color:var(--muted); background:var(--game-mist); cursor:not-allowed; }
+.ops-actions .ops-remove { background:var(--territory-rival); color:#fff; }
+.ops-actions .ops-approve { background:var(--game-signal); box-shadow:2px 2px 0 var(--game-ink); }
