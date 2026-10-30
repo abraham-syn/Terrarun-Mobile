@@ -38,6 +38,7 @@ export function TerraRunApp() {
   const [location, setLocation] = useState<GeolocationPosition | null>(null);
   const [locationState, setLocationState] = useState<"finding" | "ready" | "blocked" | "idle">("finding");
   const [tiles, setTiles] = useState<TerritoryTile[]>([]);
+  const [charted, setCharted] = useState<string[] | null>(null);
   const [tip, setTip] = useState(tips[0]);
   const [loading, setLoading] = useState(true);
   const [splashStep, setSplashStep] = useState(0);
@@ -113,6 +114,30 @@ export function TerraRunApp() {
     }
   }, []);
 
+  // Fog is lifted server-side as GPS samples arrive, so the map polls the
+  // charted set on the same gentle cadence as territory.
+  const accessToken = session?.access_token;
+  const refreshExploration = useCallback(async (position: GeolocationPosition) => {
+    if (!API_BASE_URL || !accessToken) return;
+    const params = new URLSearchParams({
+      lat: String(position.coords.latitude),
+      lon: String(position.coords.longitude),
+      rings: "4",
+    });
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/exploration?${params}`, { headers: { Authorization: `Bearer ${accessToken}` } });
+      if (!response.ok) return;
+      const data = (await response.json()) as { cells?: string[] };
+      setCharted(data.cells ?? []);
+    } catch {
+      // The last charted view stays on screen until the next sample.
+    }
+  }, [accessToken]);
+
+  useEffect(() => {
+    if (!session?.access_token) setCharted(null);
+  }, [session?.access_token]);
+
   const refreshGame = useCallback(async () => {
     if (!API_BASE_URL || !session) return;
     const headers = { Authorization: `Bearer ${session.access_token}` };
@@ -151,7 +176,13 @@ export function TerraRunApp() {
     accessToken: session?.access_token,
     userId: session?.user.id,
     onPosition: setLocation,
-    onTerritoryChange: () => { if (locationRef.current) void refreshTerritory(locationRef.current); void refreshGame(); },
+    onTerritoryChange: () => {
+      if (locationRef.current) {
+        void refreshTerritory(locationRef.current);
+        void refreshExploration(locationRef.current);
+      }
+      void refreshGame();
+    },
     onTerritoryEvent: ({ claimed, enclosed }) => {
       if (claimed) trackMilestone("first_claimed_block");
       if (enclosed) trackMilestone("first_loop");
@@ -243,10 +274,12 @@ export function TerraRunApp() {
   // null position in this timer's closure.
   useEffect(() => {
     const poller = window.setInterval(() => {
-      if (locationRef.current) void refreshTerritory(locationRef.current);
+      if (!locationRef.current) return;
+      void refreshTerritory(locationRef.current);
+      void refreshExploration(locationRef.current);
     }, 5_000);
     return () => window.clearInterval(poller);
-  }, [refreshTerritory]);
+  }, [refreshExploration, refreshTerritory]);
 
   useEffect(() => () => {
     if (locationWatchId.current !== null) navigator.geolocation.clearWatch(locationWatchId.current);
@@ -286,7 +319,7 @@ export function TerraRunApp() {
   return (
     <main className="game-shell">
       <section className="game-world" aria-label="TerraRun game map">
-        <TerritoryMap location={location} path={run.path} tiles={tiles} runnerName={session?.user.username ?? "Scout"} currentUserId={session?.user.id} currentSquadId={currentSquadId} follow={run.isRunning} focusSignal={focusSignal} trailSku={cosmetics.trailSku} avatarSku={cosmetics.avatarSku} onRivalSelect={setSelectedRival} />
+        <TerritoryMap location={location} path={run.path} tiles={tiles} charted={charted} runnerName={session?.user.username ?? "Scout"} currentUserId={session?.user.id} currentSquadId={currentSquadId} follow={run.isRunning} focusSignal={focusSignal} trailSku={cosmetics.trailSku} avatarSku={cosmetics.avatarSku} onRivalSelect={setSelectedRival} />
         <div className="map-atmosphere" aria-hidden="true"><i /><i /><i /></div>
         <div className="map-vignette" aria-hidden="true" />
 
@@ -350,7 +383,7 @@ export function TerraRunApp() {
         {run.error && <p className="run-error">{run.error}{run.canResume && <button onClick={discard}>Discard saved run</button>}</p>}
         {run.queued > 0 && <p className="run-queued" aria-live="polite">{run.queued} GPS point{run.queued === 1 ? "" : "s"} saved on this device. They sync when you are back online.</p>}
         {run.summary && <aside className="run-recap" aria-live="polite"><span>✦</span><div><p>RUN SAVED</p><b>{run.summary.claimed + run.summary.enclosed} blocks · {Math.round(run.distanceMeters)}m</b><small>{run.summary.rewards_held ? "GPS check held this run's rewards. The run stays in your history." : `+${run.summary.xp} XP · ${run.summary.rewards[0]?.title ?? "Your city history updated"}`}</small></div><button onClick={dismissSummary} aria-label="Close run recap">×</button></aside>}
-        <div className="territory-legend" aria-label="Territory colours"><span><i className="mine" /> Yours</span><span><i className="rival" /> Rival</span><span><i className="open" /> Open</span></div>
+        <div className="territory-legend" aria-label="Territory colours"><span><i className="mine" /> Yours</span><span><i className="rival" /> Rival</span><span><i className="open" /> Open</span>{charted && <span><i className="fog" /> Fog</span>}</div>
         <div className="smart-tip">✦ {tip}</div>
         {selectedRival && <aside className="rival-card" aria-label={`${selectedRival.username} actions`}>
           <button className="rival-card__close" onClick={() => setSelectedRival(null)} aria-label="Close runner actions">×</button>

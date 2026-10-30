@@ -30,13 +30,25 @@ const allegianceOf = (tile: TerritoryTile, currentUserId?: string, currentSquadI
 };
 
 // The unclaimed board. Drawn first and faintly, so territory always sits on top
-// of a hex grid instead of floating over a plain street map.
+// of a hex grid instead of floating over a plain street map. Cells this runner
+// has never crossed carry a dark veil; cells already charted are lit paper.
 const boardFill: LayerProps = {
   id: "board-fill",
   type: "fill",
+  filter: ["==", ["get", "charted"], 1],
   paint: {
-    "fill-color": "#fffdf6",
-    "fill-opacity": ["match", ["get", "ring"], 0, 0.14, 1, 0.1, 2, 0.07, 3, 0.05, 0.035],
+    "fill-color": "#f4eeff",
+    "fill-opacity": ["match", ["get", "ring"], 0, 0.2, 1, 0.14, 2, 0.1, 3, 0.07, 0.05],
+  },
+};
+
+const boardFog: LayerProps = {
+  id: "board-fog",
+  type: "fill",
+  filter: ["==", ["get", "charted"], 0],
+  paint: {
+    "fill-color": "#241d33",
+    "fill-opacity": ["match", ["get", "ring"], 0, 0.2, 1, 0.17, 2, 0.14, 3, 0.11, 0.09],
   },
 };
 
@@ -48,6 +60,17 @@ const boardLines: LayerProps = {
     "line-width": ["match", ["get", "ring"], 0, 1.6, 1, 1.1, 0.7],
     "line-opacity": 0.14,
     "line-dasharray": [3, 2],
+  },
+};
+
+const boardChartedLines: LayerProps = {
+  id: "board-charted-lines",
+  type: "line",
+  filter: ["==", ["get", "charted"], 1],
+  paint: {
+    "line-color": "#7c3aed",
+    "line-width": ["match", ["get", "ring"], 0, 1.8, 1, 1.2, 0.8],
+    "line-opacity": 0.3,
   },
 };
 
@@ -113,7 +136,7 @@ const tileFeature = (tile: TerritoryTile, currentUserId?: string, currentSquadId
 const reducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner", currentUserId, currentSquadId, follow = false, focusSignal = 0, trailSku = "trail_default", avatarSku, onRivalSelect }: { location: GeolocationPosition | null; path: Coordinate[]; tiles?: TerritoryTile[]; runnerName?: string; currentUserId?: string; currentSquadId?: string | null; follow?: boolean; focusSignal?: number; trailSku?: string; avatarSku?: string | null; onRivalSelect?: (rival: MapRival) => void }) {
+export function TerritoryMap({ location, path, tiles = [], charted, runnerName = "Runner", currentUserId, currentSquadId, follow = false, focusSignal = 0, trailSku = "trail_default", avatarSku, onRivalSelect }: { location: GeolocationPosition | null; path: Coordinate[]; tiles?: TerritoryTile[]; charted?: string[] | null; runnerName?: string; currentUserId?: string; currentSquadId?: string | null; follow?: boolean; focusSignal?: number; trailSku?: string; avatarSku?: string | null; onRivalSelect?: (rival: MapRival) => void }) {
   const mapRef = useRef<MapRef>(null);
   const introStarted = useRef(false);
   const hasCentered = useRef(false);
@@ -147,6 +170,9 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
   );
 
   const claimed = useMemo(() => new Set(tiles.map((tile) => tile.tile_id)), [tiles]);
+  // No exploration payload yet (signed out, first frame) means no fog at all —
+  // the board stays the neutral hex grid it has always been.
+  const chartedSet = useMemo(() => (charted ? new Set(charted) : null), [charted]);
   const boardData = useMemo(
     () => ({
       type: "FeatureCollection" as const,
@@ -154,10 +180,11 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
         if (claimed.has(cell.id)) return [];
         const coordinates = tileRing(cell.id);
         if (coordinates.length === 0) return [];
-        return [{ type: "Feature" as const, properties: { ring: cell.ring }, geometry: { type: "Polygon" as const, coordinates: [coordinates] } }];
+        const explored = chartedSet ? (chartedSet.has(cell.id) ? 1 : 0) : 1;
+        return [{ type: "Feature" as const, properties: { ring: cell.ring, charted: explored }, geometry: { type: "Polygon" as const, coordinates: [coordinates] } }];
       }),
     }),
-    [claimed, patch],
+    [chartedSet, claimed, patch],
   );
 
   const territoryData = useMemo(
@@ -313,8 +340,10 @@ export function TerritoryMap({ location, path, tiles = [], runnerName = "Runner"
         onDragStart={() => { userMovedMap.current = true; }}
       >
         <Source id="board" type="geojson" data={boardData}>
+          <Layer {...boardFog} />
           <Layer {...boardFill} />
           <Layer {...boardLines} />
+          <Layer {...boardChartedLines} />
         </Source>
         {tiles.length > 0 && (
           <Source id="territory" type="geojson" data={territoryData}>

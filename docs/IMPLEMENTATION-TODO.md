@@ -31,7 +31,7 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 - [x] DONE — Personal territory scrapbook: held ground is grouped by district with block counts, the strongest block and the first date a block was captured, and appears on the board sheet.
 - [x] DONE — Rotating community routes: three real city loops from runs finished before the week began are featured on the board sheet, frozen for the week, with verified start-and-distance completion paying 60 XP once per route and a citywide cleared count.
 - [x] DONE — Weekly crew relay: each member's first finished 500 m run carries one leg toward a goal of 5 km per member; the crew sheet shows progress and legs, and closing the baton pays every member 50 XP and 40 Scout Tokens once that week.
-- [ ] TODO — Fog-of-war exploration.
+- [x] DONE — Fog-of-war exploration: every GPS sample charts the blocks it crosses for that runner alone, unvisited blocks inside the local board stay under a dark veil that lifts as they move, and charted ground is drawn as lit paper with a lavender edge. Ownership and exploration are separate records, so walking a street reveals it without claiming it.
 - [x] DONE — Weekly citywide distance goal: 500 km of finished runs unlocks a golden map bloom and pays 50 Scout Tokens once a week to every runner who moved, announced in the pulse, with the reset date shown on the city sheet.
 - [x] DONE — Personal defence streak: re-running your own ground records verified defends with a small capped XP reward, feeds a defence streak that stays live until the day ends, shows on the board sheet, and banks 3/7/14/30-day milestones once each. A 30-strength block still takes two verified attack passes to flip; squad defence keeps its separate seven-day shared reward.
 
