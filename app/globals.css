@@ -252,6 +252,17 @@ html[data-city-bloom="true"] .map-atmosphere::after { position:absolute; inset:0
 .district-cup li.is-mine { background:var(--game-signal); box-shadow:2px 2px 0 var(--game-ink); }
 .district-cup li>b { font-size:.74rem; font-weight:1000; }
 .district-cup li span { font-size:.78rem; font-weight:950; }
+.community-routes { display:grid; gap:8px; margin:0 0 14px; padding:12px; border:2px solid var(--game-ink); border-radius:12px; background:var(--game-paper); }
+.community-routes__head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.community-routes__head span { font-size:.55rem; font-weight:1000; letter-spacing:.1em; }
+.community-routes__head small { color:var(--muted); font-size:.58rem; font-weight:800; }
+.community-routes ol { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+.community-routes li { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; border:2px solid var(--game-ink); border-radius:10px; background:var(--game-mist); }
+.community-routes li.is-done { background:var(--game-signal); box-shadow:2px 2px 0 var(--game-ink); }
+.community-routes li div { display:grid; gap:1px; }
+.community-routes li b { font-size:.78rem; font-weight:950; }
+.community-routes li small { color:var(--muted); font-size:.6rem; font-weight:800; }
+.community-routes li>span { font-size:.66rem; font-weight:1000; white-space:nowrap; }
 .district-cup li span small { display:block; margin-top:1px; color:var(--muted); font-size:.6rem; font-weight:800; }
 .district-cup>small { color:var(--muted); font-size:.64rem; font-weight:800; line-height:1.35; }
 
