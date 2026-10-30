@@ -25,6 +25,17 @@ type Campaign = {
   landing_url: string;
 };
 
+type IntegrityRow = {
+  run_id: string;
+  username: string;
+  distance_meters: number;
+  ended_at: string;
+  score: number;
+  findings: Array<{ code: string; detail: string }>;
+  decision: string | null;
+  reviewed_at: string | null;
+};
+
 type Analytics = {
   updated_at: string;
   funnel: Array<{ step: string; runners: number }>;
@@ -47,6 +58,7 @@ export function OpsConsole() {
   const [reports, setReports] = useState<Report[] | null>(null);
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
+  const [flagged, setFlagged] = useState<IntegrityRow[] | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -57,30 +69,35 @@ export function OpsConsole() {
     setError("");
     setStatus("Checking the desk…");
     const headers = { Authorization: `Bearer ${key}` };
-    const [queue, beacons, pulse] = await Promise.all([
+    const [queue, beacons, pulse, integrity] = await Promise.all([
       fetch(`${api}/api/moderation/reports`, { headers }),
       fetch(`${api}/api/sponsors/review`, { headers }),
       fetch(`${api}/api/ops/analytics`, { headers }),
+      fetch(`${api}/api/ops/integrity`, { headers }),
     ]);
-    if (queue.status === 503 || beacons.status === 503 || pulse.status === 503) {
+    const statuses = [queue.status, beacons.status, pulse.status, integrity.status];
+    if (statuses.includes(503)) {
       setReports(null);
       setCampaigns(null);
       setAnalytics(null);
+      setFlagged(null);
       setStatus("");
       setError("The backend has no ADMIN_SECRET yet, so review is switched off.");
-    } else if (queue.status === 401 || beacons.status === 401 || pulse.status === 401) {
+    } else if (statuses.includes(401)) {
       setReports(null);
       setCampaigns(null);
       setAnalytics(null);
+      setFlagged(null);
       setStatus("");
       setError("That operator secret was not accepted.");
-    } else if (!queue.ok || !beacons.ok || !pulse.ok) {
+    } else if (!queue.ok || !beacons.ok || !pulse.ok || !integrity.ok) {
       setStatus("");
       setError("The review desk could not be reached. Try again in a moment.");
     } else {
       setReports(await queue.json() as Report[]);
       setCampaigns(await beacons.json() as Campaign[]);
       setAnalytics(await pulse.json() as Analytics);
+      setFlagged(await integrity.json() as IntegrityRow[]);
       window.localStorage.setItem(SECRET_KEY, key);
       setStatus("Desk is live.");
     }
@@ -279,6 +296,39 @@ export function OpsConsole() {
                     Reject
                   </button>
                 </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="ops-card">
+          <div className="ops-card__head">
+            <div>
+              <p className="kicker">RUN INTEGRITY</p>
+              <h2>Flagged movement</h2>
+            </div>
+            <span className="ops-count">{flagged ? flagged.filter((row) => !row.decision).length : "–"}</span>
+          </div>
+          {!flagged && <p className="ops-empty">Unlock the desk to load flagged runs.</p>}
+          {flagged?.length === 0 && <p className="ops-empty">Every recent finish passed its GPS check.</p>}
+          <ol className="ops-list">
+            {flagged?.map((row) => (
+              <li key={row.run_id} className="ops-report">
+                <div className="ops-report__meta">
+                  <b>{row.username} · {row.distance_meters} m</b>
+                  <small>score {row.score}/100 · {new Date(row.ended_at).toLocaleDateString("en-NG", { day: "numeric", month: "short" })}</small>
+                </div>
+                <ul className="ops-findings">
+                  {row.findings.map((finding) => <li key={finding.code}>{finding.detail}</li>)}
+                </ul>
+                {row.decision
+                  ? <small className="ops-reviewed">Reviewed · {row.decision}</small>
+                  : (
+                    <div className="ops-actions">
+                      <button type="button" className="ops-approve" disabled={busy !== ""} onClick={() => void decide(`/api/ops/integrity/${row.run_id}/review`, "CLEARED")}>Looks like a glitch</button>
+                      <button type="button" className="ops-remove" disabled={busy !== ""} onClick={() => void decide(`/api/ops/integrity/${row.run_id}/review`, "CONFIRMED")}>Confirm abuse</button>
+                    </div>
+                  )}
               </li>
             ))}
           </ol>

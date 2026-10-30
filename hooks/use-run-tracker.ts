@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Coordinate, distanceInMeters, isPlausibleSegment } from "@/lib/distance";
 
-export type RunSummary = { claimed: number; enclosed: number; xp: number; rewards: Array<{ title: string; body: string; xp?: number }> };
+export type RunSummary = { claimed: number; enclosed: number; xp: number; rewards: Array<{ title: string; body: string; xp?: number }>; rewards_held?: boolean };
 export type RunState = {
   isRunning: boolean; isStarting: boolean; isSaving: boolean; canResume: boolean;
   durationSeconds: number; distanceMeters: number; path: Coordinate[]; error: string | null;

@@ -223,6 +223,8 @@ html[data-city-bloom="true"] .map-atmosphere::after { position:absolute; inset:0
 .ops-actions button:disabled { color:var(--muted); background:var(--game-mist); cursor:not-allowed; }
 .ops-actions .ops-remove { background:var(--territory-rival); color:#fff; }
 .ops-actions .ops-approve { background:var(--game-signal); box-shadow:2px 2px 0 var(--game-ink); }
+.ops-findings { display:grid; gap:3px; margin:0; padding:0 0 0 16px; color:var(--muted); font-size:.66rem; font-weight:800; }
+.ops-reviewed { padding:6px 9px; border:2px solid var(--game-ink); border-radius:8px; background:var(--game-mist); font-size:.62rem; font-weight:900; }
 .ops-analytics { display:grid; gap:16px; max-width:1120px; margin:0 auto 18px; padding:18px; border:var(--game-border); border-radius:18px; background:var(--game-paper); box-shadow:var(--game-shadow); }
 .ops-analytics__totals { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; }
 .ops-analytics__totals div { display:grid; gap:2px; padding:12px 14px; border:2px solid var(--game-ink); border-radius:12px; background:var(--game-mist); }
