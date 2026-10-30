@@ -348,6 +348,7 @@ export function TerraRunApp() {
           <div><p>YOUR MAP IS READY</p><b>It&apos;s waiting for you.</b><small>Tap Start run. Move. Claim purple.</small></div>
         </aside>}
         {run.error && <p className="run-error">{run.error}{run.canResume && <button onClick={discard}>Discard saved run</button>}</p>}
+        {run.queued > 0 && <p className="run-queued" aria-live="polite">{run.queued} GPS point{run.queued === 1 ? "" : "s"} saved on this device. They sync when you are back online.</p>}
         {run.summary && <aside className="run-recap" aria-live="polite"><span>✦</span><div><p>RUN SAVED</p><b>{run.summary.claimed + run.summary.enclosed} blocks · {Math.round(run.distanceMeters)}m</b><small>{run.summary.rewards_held ? "GPS check held this run's rewards. The run stays in your history." : `+${run.summary.xp} XP · ${run.summary.rewards[0]?.title ?? "Your city history updated"}`}</small></div><button onClick={dismissSummary} aria-label="Close run recap">×</button></aside>}
         <div className="territory-legend" aria-label="Territory colours"><span><i className="mine" /> Yours</span><span><i className="rival" /> Rival</span><span><i className="open" /> Open</span></div>
         <div className="smart-tip">✦ {tip}</div>
