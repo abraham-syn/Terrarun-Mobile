@@ -25,10 +25,28 @@ type Campaign = {
   landing_url: string;
 };
 
+type Analytics = {
+  updated_at: string;
+  funnel: Array<{ step: string; runners: number }>;
+  cohorts: Array<{ day: string; signups: number; d1: number; d7: number | null }>;
+  daily_active: Array<{ day: string; runners: number }>;
+  totals: { new_runners_30d: number; runs_7d: number };
+};
+
+const FUNNEL_LABELS: Record<string, string> = {
+  onboarding_completed: "Onboarded",
+  first_gps_fix: "First GPS fix",
+  first_claimed_block: "First block",
+  first_loop: "First loop",
+  first_squad_interaction: "First crew touch",
+  week_one_return: "Returned in week one",
+};
+
 export function OpsConsole() {
   const [secret, setSecret] = useState("");
   const [reports, setReports] = useState<Report[] | null>(null);
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
+  const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -39,26 +57,30 @@ export function OpsConsole() {
     setError("");
     setStatus("Checking the desk…");
     const headers = { Authorization: `Bearer ${key}` };
-    const [queue, beacons] = await Promise.all([
+    const [queue, beacons, pulse] = await Promise.all([
       fetch(`${api}/api/moderation/reports`, { headers }),
       fetch(`${api}/api/sponsors/review`, { headers }),
+      fetch(`${api}/api/ops/analytics`, { headers }),
     ]);
-    if (queue.status === 503 || beacons.status === 503) {
+    if (queue.status === 503 || beacons.status === 503 || pulse.status === 503) {
       setReports(null);
       setCampaigns(null);
+      setAnalytics(null);
       setStatus("");
       setError("The backend has no ADMIN_SECRET yet, so review is switched off.");
-    } else if (queue.status === 401 || beacons.status === 401) {
+    } else if (queue.status === 401 || beacons.status === 401 || pulse.status === 401) {
       setReports(null);
       setCampaigns(null);
+      setAnalytics(null);
       setStatus("");
       setError("That operator secret was not accepted.");
-    } else if (!queue.ok || !beacons.ok) {
+    } else if (!queue.ok || !beacons.ok || !pulse.ok) {
       setStatus("");
       setError("The review desk could not be reached. Try again in a moment.");
     } else {
       setReports(await queue.json() as Report[]);
       setCampaigns(await beacons.json() as Campaign[]);
+      setAnalytics(await pulse.json() as Analytics);
       window.localStorage.setItem(SECRET_KEY, key);
       setStatus("Desk is live.");
     }
@@ -70,6 +92,10 @@ export function OpsConsole() {
     setSecret(saved);
     if (saved) void load(saved);
   }, [load]);
+
+  const funnelTop = analytics?.funnel[0]?.runners ?? 0;
+  const activePeak = Math.max(1, ...(analytics?.daily_active.map((entry) => entry.runners) ?? [0]));
+  const activeToday = analytics ? analytics.daily_active[analytics.daily_active.length - 1]?.runners ?? 0 : 0;
 
   async function decide(path: string, decision: string) {
     if (!api) return;
@@ -112,6 +138,68 @@ export function OpsConsole() {
         {error && <p className="ops-error" role="alert">{error}</p>}
         {status && !error && <p className="ops-status">{status}</p>}
       </header>
+
+      {analytics && (
+        <section className="ops-analytics">
+          <div className="ops-card__head">
+            <div>
+              <p className="kicker">RETENTION PULSE</p>
+              <h2>The last few weeks, honestly.</h2>
+            </div>
+            <span className="ops-count">{analytics.totals.runs_7d} runs · 7d</span>
+          </div>
+          <div className="ops-analytics__totals">
+            <div><b>{analytics.totals.new_runners_30d}</b><small>new runners · 30d</small></div>
+            <div><b>{activeToday}</b><small>moved today</small></div>
+            <div><b>{analytics.totals.runs_7d}</b><small>runs finished · 7d</small></div>
+          </div>
+          <div className="ops-analytics__split">
+            <div className="ops-analytics__panel">
+              <p className="kicker">ONBOARDING FUNNEL · 30D</p>
+              {analytics.funnel.map((step) => (
+                <div key={step.step} className="ops-funnel-row">
+                  <span>{FUNNEL_LABELS[step.step] ?? step.step}</span>
+                  <div className="ops-funnel-track">
+                    <i style={{ width: `${funnelTop ? Math.round(step.runners * 100 / funnelTop) : 0}%` }} />
+                  </div>
+                  <b>{step.runners}</b>
+                </div>
+              ))}
+            </div>
+            <div className="ops-analytics__panel">
+              <p className="kicker">DAILY ACTIVE · 14D</p>
+              <div className="ops-bars">
+                {analytics.daily_active.map((entry) => (
+                  <div key={entry.day} className="ops-bar" title={`${entry.day}: ${entry.runners} runners`}>
+                    <i style={{ height: `${Math.round(entry.runners * 100 / activePeak)}%` }} />
+                    <small>{entry.day.slice(8)}</small>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+          <p className="kicker">SIGNUP COHORTS · 14D</p>
+          {analytics.cohorts.length === 0
+            ? <p className="ops-empty">No signups in the last two weeks yet.</p>
+            : (
+              <table className="ops-cohorts">
+                <thead>
+                  <tr><th>Day</th><th>Signups</th><th>Day 1</th><th>Day 7</th></tr>
+                </thead>
+                <tbody>
+                  {analytics.cohorts.map((cohort) => (
+                    <tr key={cohort.day}>
+                      <td>{cohort.day.slice(5)}</td>
+                      <td>{cohort.signups}</td>
+                      <td>{cohort.d1}%</td>
+                      <td>{cohort.d7 === null ? "–" : `${cohort.d7}%`}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+        </section>
+      )}
 
       <div className="ops-grid">
         <section className="ops-card">

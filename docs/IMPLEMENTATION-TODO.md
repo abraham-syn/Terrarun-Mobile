@@ -46,7 +46,8 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 - [x] DONE — Funnel events for onboarding, first GPS fix, first claim, first loop, first squad interaction and week-one return.
 - [~] PARTIAL — 31 notification templates, browser push, per-runner preferences (streak reminders and rival alerts are separate switches), a three-per-day interruption cap and a secret-protected daily streak reminder now exist. Wiring the remaining templates and device-level delivery tests remain.
 - [~] PARTIAL — Recovery, comeback, personal-best, explorer, milestones, reclaimed territory, daily/weekly ready moments and city-board rank changes are now event-backed; area heat remains.
-- [ ] TODO — Product dashboard/cohort retention reporting and alerting based on the captured analytics.
+- [x] DONE — Operator retention pulse at /ops: 30-day funnel, 14-day signup cohorts with D1/D7, 14-day daily actives and headline totals read straight from captured events and finished runs.
+- [ ] TODO — Alerting on retention regressions and funnel drop-off thresholds.
 
 ## Visual and interaction quality
 
