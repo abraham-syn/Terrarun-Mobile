@@ -68,6 +68,6 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 
 ## Delivery hygiene
 
-- [~] PARTIAL — The checksum-verified PostgreSQL migration runner now owns the whole historical chain: all nine migrations are applied to production and recorded in the ledger, including the destructive H3 tile-ID rewrite with its row-count guard. Backup/restore drill, production error monitoring, structured logs and uptime checks remain.
+- [~] PARTIAL — The checksum-verified PostgreSQL migration runner now owns the whole historical chain: all nine migrations are applied to production and recorded in the ledger, including the destructive H3 tile-ID rewrite with its row-count guard. Every request now writes one structured JSON line (request id, method, path, status, duration, runner) with an `x-request-id` on the response a runner can quote, crashes write an error line, and `/health` is a one-query liveness probe that answers 503 when the database is unreachable instead of scanning tables. A hosted error-monitoring service, an uptime-check provider account and a backup/restore drill remain.
 - [ ] TODO — Authenticated browser E2E suite for signup, GPS permission, run start/stop, territory contention, chat, push and checkout test mode.
 - [x] DONE — Backend README now documents PostgreSQL, ordered migrations and the stateless Vercel function deployment model.
