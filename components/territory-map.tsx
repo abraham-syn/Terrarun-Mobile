@@ -136,6 +136,12 @@ const tileFeature = (tile: TerritoryTile, currentUserId?: string, currentSquadId
 const reducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+// The camera lands where a runner can read the street, not where they have to
+// zoom in by hand to find it. It is also the map's ceiling, so the descent and
+// the pinch limit cannot drift apart.
+const STREET_LEVEL_ZOOM = 18.5;
+const INTRO_LIFT_ZOOM = 13.6;
+
 export function TerritoryMap({ location, path, tiles = [], charted, runnerName = "Runner", currentUserId, currentSquadId, follow = false, focusSignal = 0, trailSku = "trail_default", avatarSku, onRivalSelect }: { location: GeolocationPosition | null; path: Coordinate[]; tiles?: TerritoryTile[]; charted?: string[] | null; runnerName?: string; currentUserId?: string; currentSquadId?: string | null; follow?: boolean; focusSignal?: number; trailSku?: string; avatarSku?: string | null; onRivalSelect?: (rival: MapRival) => void }) {
   const mapRef = useRef<MapRef>(null);
   const introStarted = useRef(false);
@@ -309,7 +315,7 @@ export function TerritoryMap({ location, path, tiles = [], charted, runnerName =
   useEffect(() => {
     const wasAskedToFocus = lastFocusSignal.current !== focusSignal;
     if (!location || (hasCentered.current && !follow && !wasAskedToFocus) || (userMovedMap.current && !wasAskedToFocus)) return;
-    mapRef.current?.easeTo({ center: [longitude, latitude], zoom: 16.8, pitch: 50, bearing: -20, duration: hasCentered.current ? 650 : 1_100 });
+    mapRef.current?.easeTo({ center: [longitude, latitude], zoom: STREET_LEVEL_ZOOM, pitch: 50, bearing: -20, duration: hasCentered.current ? 650 : 1_100 });
     hasCentered.current = true;
     lastFocusSignal.current = focusSignal;
     if (wasAskedToFocus) userMovedMap.current = false;
@@ -320,18 +326,18 @@ export function TerritoryMap({ location, path, tiles = [], charted, runnerName =
     const map = mapRef.current;
     if (!map) return;
     introStarted.current = true;
-    map.jumpTo({ center: [longitude, latitude], zoom: 13.6, pitch: 54, bearing: -34 });
-    window.setTimeout(() => map.easeTo({ center: [longitude, latitude], zoom: 16.4, pitch: 50, bearing: -20, duration: 1_900 }), 140);
+    map.jumpTo({ center: [longitude, latitude], zoom: INTRO_LIFT_ZOOM, pitch: 54, bearing: -34 });
+    window.setTimeout(() => map.easeTo({ center: [longitude, latitude], zoom: STREET_LEVEL_ZOOM, pitch: 50, bearing: -20, duration: 1_900 }), 140);
   };
 
   return (
     <>
       <MapView
         ref={mapRef}
-        initialViewState={{ longitude, latitude, zoom: 16.4, pitch: 50, bearing: -20 }}
+        initialViewState={{ longitude, latitude, zoom: STREET_LEVEL_ZOOM, pitch: 50, bearing: -20 }}
         mapStyle={process.env.NEXT_PUBLIC_MAP_STYLE_URL ?? "https://tiles.openfreemap.org/styles/liberty"}
         maxPitch={70}
-        maxZoom={18.5}
+        maxZoom={STREET_LEVEL_ZOOM}
         onLoad={() => {
           launchCinematicIntro();
           const map = surface();
