@@ -330,3 +330,8 @@ html[data-city-bloom="true"] .map-atmosphere::after { position:absolute; inset:0
 .ops-chip { padding:4px 8px; border:2px solid var(--game-ink); border-radius:999px; background:var(--game-paper); font-size:.56rem; font-weight:950; letter-spacing:.05em; text-transform:uppercase; white-space:nowrap; }
 .ops-chip.is-completed { background:var(--game-signal); }
 .ops-chip.is-refunded { background:var(--territory-rival); color:#fff; }
+
+.city-heat { display:grid; gap:2px; padding:12px 13px; border:2px solid var(--game-ink); border-radius:12px; background:linear-gradient(135deg,#fff3c4,#ffd97a); box-shadow:3px 3px 0 var(--game-ink); }
+.city-heat.is-leading { background:linear-gradient(135deg,#efe4ff,#d6c2ff); }
+.city-heat span { font-size:.6rem; font-weight:1000; letter-spacing:.12em; }
+.city-heat b { margin-top:3px; font-size:1rem; letter-spacing:-.04em; }
