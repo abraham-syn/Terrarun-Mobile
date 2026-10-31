@@ -47,6 +47,40 @@ type Analytics = {
 type AlertRow = { code: string; severity: string; title: string; detail: string; value: number; threshold: number };
 type AlertBoard = { checked_at: string; status: "ok" | "attention"; alerts: AlertRow[] };
 
+type PurchaseRow = {
+  id: string;
+  reference: string;
+  username: string | null;
+  sku: string;
+  amount_kobo: number;
+  status: string;
+  created_at: string | null;
+  completed_at: string | null;
+  refunded_at: string | null;
+  refund_reason: string | null;
+};
+
+type Revenue = {
+  checked_at: string;
+  gross_kobo: number;
+  refunded_kobo: number;
+  net_kobo: number;
+  pending_purchases: number;
+  failed_purchases: number;
+  daily: Array<{ day: string; gross_kobo: number; purchases: number }>;
+  beacons: Record<string, number>;
+  purchases: PurchaseRow[];
+};
+
+const naira = (kobo: number) => (kobo / 100).toLocaleString("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 });
+const PURCHASE_LABELS: Record<string, string> = {
+  COMPLETED: "Paid",
+  REFUNDED: "Refunded",
+  PENDING: "Pending",
+  FAILED_TO_START: "Failed",
+  REJECTED: "Rejected",
+};
+
 const FUNNEL_LABELS: Record<string, string> = {
   onboarding_completed: "Onboarded",
   first_gps_fix: "First GPS fix",
@@ -62,6 +96,7 @@ export function OpsConsole() {
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [alerts, setAlerts] = useState<AlertBoard | null>(null);
+  const [revenue, setRevenue] = useState<Revenue | null>(null);
   const [flagged, setFlagged] = useState<IntegrityRow[] | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -73,19 +108,21 @@ export function OpsConsole() {
     setError("");
     setStatus("Checking the desk…");
     const headers = { Authorization: `Bearer ${key}` };
-    const [queue, beacons, pulse, integrity, thresholds] = await Promise.all([
+    const [queue, beacons, pulse, integrity, thresholds, ledger] = await Promise.all([
       fetch(`${api}/api/moderation/reports`, { headers }),
       fetch(`${api}/api/sponsors/review`, { headers }),
       fetch(`${api}/api/ops/analytics`, { headers }),
       fetch(`${api}/api/ops/integrity`, { headers }),
       fetch(`${api}/api/ops/alerts`, { headers }),
+      fetch(`${api}/api/ops/revenue`, { headers }),
     ]);
-    const statuses = [queue.status, beacons.status, pulse.status, integrity.status, thresholds.status];
+    const statuses = [queue.status, beacons.status, pulse.status, integrity.status, thresholds.status, ledger.status];
     const reset = () => {
       setReports(null);
       setCampaigns(null);
       setAnalytics(null);
       setAlerts(null);
+      setRevenue(null);
       setFlagged(null);
       setStatus("");
     };
@@ -95,7 +132,7 @@ export function OpsConsole() {
     } else if (statuses.includes(401)) {
       reset();
       setError("That operator secret was not accepted.");
-    } else if (!queue.ok || !beacons.ok || !pulse.ok || !integrity.ok || !thresholds.ok) {
+    } else if (!queue.ok || !beacons.ok || !pulse.ok || !integrity.ok || !thresholds.ok || !ledger.ok) {
       setStatus("");
       setError("The review desk could not be reached. Try again in a moment.");
     } else {
@@ -103,6 +140,7 @@ export function OpsConsole() {
       setCampaigns(await beacons.json() as Campaign[]);
       setAnalytics(await pulse.json() as Analytics);
       setAlerts(await thresholds.json() as AlertBoard);
+      setRevenue(await ledger.json() as Revenue);
       setFlagged(await integrity.json() as IntegrityRow[]);
       window.localStorage.setItem(SECRET_KEY, key);
       setStatus("Desk is live.");
@@ -119,6 +157,30 @@ export function OpsConsole() {
   const funnelTop = analytics?.funnel[0]?.runners ?? 0;
   const activePeak = Math.max(1, ...(analytics?.daily_active.map((entry) => entry.runners) ?? [0]));
   const activeToday = analytics ? analytics.daily_active[analytics.daily_active.length - 1]?.runners ?? 0 : 0;
+  const dailyPeak = Math.max(1, ...(revenue?.daily.map((entry) => entry.gross_kobo) ?? [0]));
+
+  async function refund(purchase: PurchaseRow) {
+    if (!api) return;
+    const reason = window.prompt(
+      `Refund ${naira(purchase.amount_kobo)} to @${purchase.username ?? "runner"} for ${purchase.sku}?\n\nIssue it at Paystack first, then record it here. Add a note for the ledger.`,
+      "Operator desk refund",
+    );
+    if (reason === null) return;
+    setBusy(`refund:${purchase.id}`);
+    setError("");
+    const response = await fetch(`${api}/api/ops/purchases/${purchase.id}/refund`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
+      body: JSON.stringify({ reason }),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({})) as { detail?: string };
+      setError(body.detail ?? "That refund was not recorded.");
+      setBusy("");
+      return;
+    }
+    await load(secret);
+  }
 
   async function decide(path: string, decision: string) {
     if (!api) return;
@@ -144,7 +206,7 @@ export function OpsConsole() {
         <Link className="wordmark" href="/"><span className="wordmark__mark">⬡</span><span>TerraRun</span></Link>
         <p className="kicker">OPERATOR DESK</p>
         <h1>Review what runners flag.</h1>
-        <p className="ops-head__sub">Four queues, one secret. Every decision is recorded, and removing a message takes it out of every channel without erasing the report trail.</p>
+        <p className="ops-head__sub">One secret, every queue. Reports, beacons, money and movement are reviewed here — each decision is recorded, and a refund closes exactly what it delivered.</p>
         <form className="ops-unlock" onSubmit={(event) => { event.preventDefault(); void load(secret.trim()); }}>
           <input
             type="password"
@@ -180,6 +242,64 @@ export function OpsConsole() {
                     <b>{alert.title}</b>
                     <span>{alert.detail}</span>
                     <small>measured {alert.value} · floor {alert.threshold}</small>
+                  </li>
+                ))}
+              </ul>
+            )}
+        </section>
+      )}
+
+      {revenue && (
+        <section className="ops-revenue">
+          <div className="ops-card__head">
+            <div>
+              <p className="kicker">MONEY LOOP</p>
+              <h2>What came in, what went back.</h2>
+            </div>
+            <span className="ops-count">{revenue.purchases.length} recent</span>
+          </div>
+          <div className="ops-revenue__totals">
+            <div><b>{naira(revenue.net_kobo)}</b><small>net after refunds</small></div>
+            <div><b>{naira(revenue.gross_kobo)}</b><small>gross collected</small></div>
+            <div><b>{naira(revenue.refunded_kobo)}</b><small>refunded</small></div>
+            <div><b>{revenue.pending_purchases}</b><small>checkouts pending</small></div>
+            <div><b>{revenue.failed_purchases}</b><small>failed checkouts</small></div>
+            <div><b>{revenue.beacons.ACTIVE ?? 0}</b><small>beacons live</small></div>
+          </div>
+          {revenue.daily.length > 0 && (
+            <div className="ops-revenue__panel">
+              <p className="kicker">PAID · LAST 14 DAYS</p>
+              <div className="ops-bars">
+                {revenue.daily.map((entry) => (
+                  <div key={entry.day} className="ops-bar" title={`${entry.day}: ${naira(entry.gross_kobo)} from ${entry.purchases} purchase${entry.purchases === 1 ? "" : "s"}`}>
+                    <i style={{ height: `${Math.round(entry.gross_kobo * 100 / dailyPeak)}%` }} />
+                    <small>{entry.day.slice(8)}</small>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          <p className="kicker">RECENT PURCHASES</p>
+          {revenue.purchases.length === 0
+            ? <p className="ops-empty">No one has checked out yet. The store is open when they do.</p>
+            : (
+              <ul className="ops-purchases">
+                {revenue.purchases.map((purchase) => (
+                  <li key={purchase.id} className="ops-purchase">
+                    <div className="ops-purchase__meta">
+                      <b>{naira(purchase.amount_kobo)} · {purchase.sku.replace(/_/g, " ")}</b>
+                      <small>
+                        @{purchase.username ?? "unknown runner"} · {purchase.reference}
+                        {purchase.created_at ? ` · ${new Date(purchase.created_at).toLocaleDateString("en-NG", { day: "numeric", month: "short" })}` : ""}
+                      </small>
+                    </div>
+                    <div className="ops-purchase__side">
+                      <span className={`ops-chip is-${purchase.status.toLowerCase()}`}>{PURCHASE_LABELS[purchase.status] ?? purchase.status}</span>
+                      {purchase.status === "COMPLETED" && (
+                        <button type="button" disabled={busy !== ""} onClick={() => void refund(purchase)}>Record refund</button>
+                      )}
+                    </div>
+                    {purchase.refund_reason && <small className="ops-purchase__note">Refund note: {purchase.refund_reason}</small>}
                   </li>
                 ))}
               </ul>

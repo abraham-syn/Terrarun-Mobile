@@ -311,3 +311,22 @@ html[data-city-bloom="true"] .map-atmosphere::after { position:absolute; inset:0
 .ops-alerts__list b { font-size:.8rem; color:var(--territory-rival-dark); }
 .ops-alerts__list span { font-size:.66rem; font-weight:800; }
 .ops-alerts__list small { color:var(--muted); font-size:.58rem; font-weight:900; letter-spacing:.04em; text-transform:uppercase; }
+
+.ops-revenue { display:grid; gap:14px; max-width:1120px; margin:0 auto 18px; padding:18px; border:var(--game-border); border-radius:18px; background:var(--game-paper); box-shadow:var(--game-shadow); }
+.ops-revenue__totals { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; }
+.ops-revenue__totals div { display:grid; gap:2px; padding:12px 14px; border:2px solid var(--game-ink); border-radius:12px; background:var(--game-mist); }
+.ops-revenue__totals b { font-size:1.3rem; line-height:1; letter-spacing:-.05em; }
+.ops-revenue__totals small { color:var(--muted); font-size:.6rem; font-weight:850; letter-spacing:.05em; text-transform:uppercase; }
+.ops-revenue__panel { display:grid; gap:8px; padding:14px; border:2px solid var(--game-ink); border-radius:12px; background:var(--game-mist); }
+.ops-purchases { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.ops-purchase { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px 12px; padding:10px 12px; border:2px solid var(--game-ink); border-radius:12px; background:var(--game-mist); }
+.ops-purchase__meta { display:grid; gap:2px; min-width:0; }
+.ops-purchase__meta b { font-size:.78rem; letter-spacing:-.01em; }
+.ops-purchase__meta small { color:var(--muted); overflow-wrap:anywhere; font-size:.62rem; font-weight:800; }
+.ops-purchase__side { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px; }
+.ops-purchase__side button { padding:7px 11px; border:2px solid var(--game-ink); border-radius:999px; background:var(--territory-rival); color:#fff; font-size:.64rem; font-weight:950; cursor:pointer; }
+.ops-purchase__side button:disabled { background:var(--game-mist); color:var(--muted); cursor:not-allowed; }
+.ops-purchase__note { grid-column:1/-1; color:var(--muted); font-size:.6rem; font-weight:800; }
+.ops-chip { padding:4px 8px; border:2px solid var(--game-ink); border-radius:999px; background:var(--game-paper); font-size:.56rem; font-weight:950; letter-spacing:.05em; text-transform:uppercase; white-space:nowrap; }
+.ops-chip.is-completed { background:var(--game-signal); }
+.ops-chip.is-refunded { background:var(--territory-rival); color:#fff; }
