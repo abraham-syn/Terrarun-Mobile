@@ -228,6 +228,7 @@ html[data-city-bloom="true"] .map-atmosphere::after { position:absolute; inset:0
 .ops-actions .ops-approve { background:var(--game-signal); box-shadow:2px 2px 0 var(--game-ink); }
 .ops-findings { display:grid; gap:3px; margin:0; padding:0 0 0 16px; color:var(--muted); font-size:.66rem; font-weight:800; }
 .ops-reviewed { padding:6px 9px; border:2px solid var(--game-ink); border-radius:8px; background:var(--game-mist); font-size:.62rem; font-weight:900; }
+.ops-ticket-context { color:var(--muted); font-size:.62rem; font-weight:900; }
 .ops-analytics { display:grid; gap:16px; max-width:1120px; margin:0 auto 18px; padding:18px; border:var(--game-border); border-radius:18px; background:var(--game-paper); box-shadow:var(--game-shadow); }
 .ops-analytics__totals { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; }
 .ops-analytics__totals div { display:grid; gap:2px; padding:12px 14px; border:2px solid var(--game-ink); border-radius:12px; background:var(--game-mist); }
@@ -335,3 +336,25 @@ html[data-city-bloom="true"] .map-atmosphere::after { position:absolute; inset:0
 .city-heat.is-leading { background:linear-gradient(135deg,#efe4ff,#d6c2ff); }
 .city-heat span { font-size:.6rem; font-weight:1000; letter-spacing:.12em; }
 .city-heat b { margin-top:3px; font-size:1rem; letter-spacing:-.04em; }
+
+/* Get help. The sheet opens over everything, the same way the runner account sheet does. */
+.support-sheet { gap:10px; }
+.support-sheet textarea { width:100%; min-height:104px; padding:11px; border:var(--game-border); border-radius:12px; color:var(--game-ink); background:var(--game-paper); font:inherit; outline-color:var(--game-signal); resize:vertical; }
+.support-sheet textarea:disabled { color:var(--muted); background:var(--game-mist); }
+.support-form { margin-top:2px; }
+.support-form__row { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.support-form__row small { color:var(--muted); font-size:.66rem; }
+.support-form__row .primary-action { padding:12px 16px; font-size:.8rem; }
+.support-attached { margin:0; padding:9px 11px; border:2px dashed var(--game-ink); border-radius:10px; color:var(--muted); background:var(--game-mist); font-size:.66rem; }
+.support-history { display:grid; gap:8px; margin-top:6px; padding:12px; border:2px solid var(--game-ink); border-radius:12px; background:var(--game-mist); }
+.support-history>b { font-size:.66rem; font-weight:1000; letter-spacing:.08em; text-transform:uppercase; }
+.support-history article { display:grid; gap:5px; padding:10px; border:2px solid var(--game-ink); border-radius:10px; background:var(--game-paper); }
+.support-history p { margin:0; font-size:.78rem; }
+.support-history small { color:var(--muted); font-size:.62rem; }
+.support-ticket__head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.support-ticket__head span { font-size:.68rem; font-weight:1000; }
+.support-ticket__head i { padding:3px 8px; border:2px solid var(--game-ink); border-radius:999px; font-size:.58rem; font-style:normal; font-weight:1000; text-transform:uppercase; }
+.support-ticket__head i.waiting { background:var(--game-gold); }
+.support-ticket__head i.answered { background:var(--game-signal); }
+.support-ticket__answer { padding:9px 10px; border-left:4px solid var(--territory-mine); border-radius:0 8px 8px 0; color:var(--game-ink); background:#efe4ff; }
+

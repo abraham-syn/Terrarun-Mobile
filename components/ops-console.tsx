@@ -15,6 +15,18 @@ type Report = {
   created_at: string;
 };
 
+type SupportRow = {
+  id: string;
+  topic: string;
+  topic_label: string;
+  body: string;
+  page: string | null;
+  request_id: string | null;
+  purchase_reference: string | null;
+  runner: string | null;
+  created_at: string;
+};
+
 type Campaign = {
   id: string;
   title: string;
@@ -93,6 +105,7 @@ const FUNNEL_LABELS: Record<string, string> = {
 export function OpsConsole() {
   const [secret, setSecret] = useState("");
   const [reports, setReports] = useState<Report[] | null>(null);
+  const [tickets, setTickets] = useState<SupportRow[] | null>(null);
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [alerts, setAlerts] = useState<AlertBoard | null>(null);
@@ -108,17 +121,19 @@ export function OpsConsole() {
     setError("");
     setStatus("Checking the desk…");
     const headers = { Authorization: `Bearer ${key}` };
-    const [queue, beacons, pulse, integrity, thresholds, ledger] = await Promise.all([
+    const [queue, tickets, beacons, pulse, integrity, thresholds, ledger] = await Promise.all([
       fetch(`${api}/api/moderation/reports`, { headers }),
+      fetch(`${api}/api/ops/support`, { headers }),
       fetch(`${api}/api/sponsors/review`, { headers }),
       fetch(`${api}/api/ops/analytics`, { headers }),
       fetch(`${api}/api/ops/integrity`, { headers }),
       fetch(`${api}/api/ops/alerts`, { headers }),
       fetch(`${api}/api/ops/revenue`, { headers }),
     ]);
-    const statuses = [queue.status, beacons.status, pulse.status, integrity.status, thresholds.status, ledger.status];
+    const statuses = [queue.status, tickets.status, beacons.status, pulse.status, integrity.status, thresholds.status, ledger.status];
     const reset = () => {
       setReports(null);
+      setTickets(null);
       setCampaigns(null);
       setAnalytics(null);
       setAlerts(null);
@@ -132,11 +147,12 @@ export function OpsConsole() {
     } else if (statuses.includes(401)) {
       reset();
       setError("That operator secret was not accepted.");
-    } else if (!queue.ok || !beacons.ok || !pulse.ok || !integrity.ok || !thresholds.ok || !ledger.ok) {
+    } else if (!queue.ok || !tickets.ok || !beacons.ok || !pulse.ok || !integrity.ok || !thresholds.ok || !ledger.ok) {
       setStatus("");
       setError("The review desk could not be reached. Try again in a moment.");
     } else {
       setReports(await queue.json() as Report[]);
+      setTickets(await tickets.json() as SupportRow[]);
       setCampaigns(await beacons.json() as Campaign[]);
       setAnalytics(await pulse.json() as Analytics);
       setAlerts(await thresholds.json() as AlertBoard);
@@ -200,13 +216,37 @@ export function OpsConsole() {
     await load(secret);
   }
 
+  async function answer(ticket: SupportRow) {
+    if (!api) return;
+    const where = ticket.page ? `Last on ${ticket.page}` : "No page recorded";
+    const reply = window.prompt(
+      `Answer @${ticket.runner ?? "runner"} · ${ticket.topic_label}\n\n"${ticket.body}"\n\n${where}${ticket.request_id ? ` · request ${ticket.request_id} is in the logs` : ""}\n\nWrite 5 to 600 characters. The runner sees this in their city pulse.`,
+      "Thanks for flagging this — ",
+    );
+    if (reply === null) return;
+    setBusy(`answer:${ticket.id}`);
+    setError("");
+    const response = await fetch(`${api}/api/ops/support/${ticket.id}/answer`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
+      body: JSON.stringify({ answer: reply }),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({})) as { detail?: string };
+      setError(body.detail ?? "That answer was not sent.");
+      setBusy("");
+      return;
+    }
+    await load(secret);
+  }
+
   return (
     <main className="ops-page">
       <header className="ops-head">
         <Link className="wordmark" href="/"><span className="wordmark__mark">⬡</span><span>TerraRun</span></Link>
         <p className="kicker">OPERATOR DESK</p>
         <h1>Review what runners flag.</h1>
-        <p className="ops-head__sub">One secret, every queue. Reports, beacons, money and movement are reviewed here — each decision is recorded, and a refund closes exactly what it delivered.</p>
+        <p className="ops-head__sub">One secret, every queue. Help requests, chat reports, beacons, money and movement are reviewed here — each decision is recorded, an answer reaches the runner, and a refund closes exactly what it delivered.</p>
         <form className="ops-unlock" onSubmit={(event) => { event.preventDefault(); void load(secret.trim()); }}>
           <input
             type="password"
@@ -370,6 +410,37 @@ export function OpsConsole() {
       )}
 
       <div className="ops-grid">
+        <section className="ops-card">
+          <div className="ops-card__head">
+            <div>
+              <p className="kicker">RUNNER HELP</p>
+              <h2>Requests waiting on an answer</h2>
+            </div>
+            <span className="ops-count">{tickets ? tickets.length : "–"}</span>
+          </div>
+          {!tickets && <p className="ops-empty">Unlock the desk to load help requests.</p>}
+          {tickets?.length === 0 && <p className="ops-empty">No runner is waiting on a reply.</p>}
+          <ol className="ops-list">
+            {tickets?.map((ticket) => (
+              <li key={ticket.id} className="ops-report">
+                <div className="ops-report__meta">
+                  <b>{ticket.topic_label}</b>
+                  <small>@{ticket.runner ?? "runner"} · {new Date(ticket.created_at).toLocaleDateString("en-NG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</small>
+                </div>
+                <blockquote>{ticket.body}</blockquote>
+                <small className="ops-ticket-context">
+                  {ticket.page ? `On ${ticket.page}` : "No page recorded"}
+                  {ticket.request_id ? ` · request ${ticket.request_id}` : ""}
+                  {ticket.purchase_reference ? ` · payment ${ticket.purchase_reference}` : ""}
+                </small>
+                <div className="ops-actions">
+                  <button type="button" className="ops-approve" disabled={busy !== ""} onClick={() => void answer(ticket)}>Answer</button>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
         <section className="ops-card">
           <div className="ops-card__head">
             <div>

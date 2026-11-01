@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { clearAuthSession, saveAuthSession, type TerraRunSession, useAuthSession } from "@/hooks/use-auth-session";
+import { OPEN_SUPPORT_EVENT } from "@/lib/support-context";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 const OPEN_SIGNUP_EVENT = "terrarun-open-signup";
@@ -42,7 +43,7 @@ export function AuthControls() {
     } catch { setMessage("We couldn’t reach TerraRun. Check your connection and try again."); }
     finally { setSubmitting(false); }
   }
-  if (session) return <div className="profile-menu-wrap"><button className="profile-dot" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-label="Open runner menu">●</button>{profileOpen && <section className="profile-menu"><b>@{session.user.username}</b><small>Your runner is signed in.</small><button onClick={() => { clearAuthSession(); setProfileOpen(false); }}>Sign out</button></section>}</div>;
+  if (session) return <div className="profile-menu-wrap"><button className="profile-dot" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-label="Open runner menu">●</button>{profileOpen && <section className="profile-menu"><b>@{session.user.username}</b><small>Your runner is signed in.</small><button onClick={() => { setProfileOpen(false); window.dispatchEvent(new Event(OPEN_SUPPORT_EVENT)); }}>Get help</button><button onClick={() => { clearAuthSession(); setProfileOpen(false); }}>Sign out</button></section>}</div>;
   const sheet = <div className="auth-scrim" role="dialog" aria-modal="true" aria-label={creating ? "Create runner" : "Sign in"}><form className="auth-sheet" onSubmit={submit}><button type="button" className="close" onClick={() => setOpen(false)}>×</button><span className="tiny-icon">✦</span><p className="kicker">YOUR RUNNER NAME</p><h2>{creating ? "Pick your kit." : "Welcome back."}</h2><p>One tiny account. Then the city is yours.</p><input aria-label="Username" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="username" autoComplete="username" maxLength={24} required /><input aria-label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="password" autoComplete={creating ? "new-password" : "current-password"} minLength={6} required /><button className="primary-action" type="submit" disabled={submitting}>{submitting ? "One moment…" : creating ? "Start claiming" : "Enter TerraRun"} <span>→</span></button><button className="switch-auth" type="button" onClick={() => { setCreating(!creating); setMessage(""); }}>{creating ? "Already running? Sign in" : "New here? Create a runner"}</button>{message && <small className="auth-message" role="status">{message}</small>}</form></div>;
   return <><button className="join-button" onClick={() => { setCreating(true); setMessage(""); setOpen(true); }}>Join the run <span>→</span></button>{open && mounted && createPortal(sheet, document.body)}</>;
 }

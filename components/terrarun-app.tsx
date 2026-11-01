@@ -9,6 +9,7 @@ import { GameKickoff } from "@/components/game-kickoff";
 import { GameHub } from "@/components/game-hub";
 import { RunnerAvatar } from "@/components/runner-avatar";
 import { PwaControls } from "@/components/pwa-controls";
+import { SupportDesk } from "@/components/support-desk";
 import { TerritoryMap, type MapRival, type TerritoryTile } from "@/components/territory-map";
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { useRunTracker } from "@/hooks/use-run-tracker";
@@ -404,6 +405,7 @@ export function TerraRunApp() {
         />}
         <GameHub accessToken={session?.access_token} userId={session?.user.id} currentSquadId={currentSquadId} latestRun={run.summary ? { claimed: run.summary.claimed, enclosed: run.summary.enclosed, distanceMeters: run.distanceMeters, username: session?.user.username } : null} defence={defence} consistency={consistency} level={level} onSquadInteraction={() => trackMilestone("first_squad_interaction")} />
         <PwaControls accessToken={session?.access_token} compact />
+        <SupportDesk accessToken={session?.access_token} />
       </section>
     </main>
   );
