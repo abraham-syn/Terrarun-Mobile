@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ambientBed } from "@/lib/ambient";
+import { ambientGain, audibleVoices, judgeCue, noiseTailMs, voiceLengthMs } from "@/lib/audio-mix";
 import { hapticPattern, soundPack, type Cue } from "@/lib/sound-pack";
 
 export type { Cue } from "@/lib/sound-pack";
@@ -9,33 +10,54 @@ export type { Cue } from "@/lib/sound-pack";
 const soundKey = "terrarun.feedback.sound.v1";
 const hapticsKey = "terrarun.feedback.haptics.v1";
 
+type Voice = { cue: Cue; startedAt: number; stop: () => void };
+
+/**
+ * One Web Audio graph for the whole app.
+ *
+ * Everything — the street bed and every cue — lands on the same compressor, so
+ * the mix has one ceiling instead of one per sound, and the bed ducks while a cue
+ * is ringing rather than being shouted over.
+ */
 export function useGameFeedback() {
   const [soundOn, setSoundOn] = useState(false);
   const [hapticsOn, setHapticsOn] = useState(true);
   const context = useRef<AudioContext | null>(null);
+  const mix = useRef<DynamicsCompressorNode | null>(null);
   const armed = useRef(false);
   const lastBuzz = useRef(0);
   const soundRef = useRef(false);
-  const ambient = useRef<{ stop: () => void } | null>(null);
+  const bed = useRef<{ gain: GainNode; stop: () => void } | null>(null);
+  const sounding = useRef<Voice[]>([]);
+  const lastPlayed = useRef<Partial<Record<Cue, number>>>({});
 
-  const stopAmbient = useCallback(() => {
-    ambient.current?.stop();
-    ambient.current = null;
+  const duckBed = useCallback(() => {
+    const audio = context.current;
+    if (!audio || !bed.current) return;
+    const active = audibleVoices(Date.now(), sounding.current).length;
+    bed.current.gain.gain.setTargetAtTime(ambientGain(active), audio.currentTime, 0.12);
   }, []);
 
-  const startAmbient = useCallback(() => {
-    const audio = context.current;
-    if (!audio || ambient.current) return;
+  const stopBed = useCallback(() => {
+    const current = bed.current;
+    if (!current) return;
+    bed.current = null;
+    current.stop();
+  }, []);
 
-    const master = audio.createGain();
-    master.gain.setValueAtTime(0.0001, audio.currentTime);
-    master.gain.exponentialRampToValueAtTime(ambientBed.gain, audio.currentTime + 3);
+  const startBed = useCallback(() => {
+    const audio = context.current;
+    if (!audio || bed.current) return;
 
     const filter = audio.createBiquadFilter();
     filter.type = "lowpass";
     filter.frequency.value = ambientBed.filter;
     filter.Q.value = 0.4;
-    master.connect(filter).connect(audio.destination);
+
+    const output = audio.createGain();
+    output.gain.setValueAtTime(0.0001, audio.currentTime);
+    output.gain.exponentialRampToValueAtTime(ambientBed.gain, audio.currentTime + 3);
+    filter.connect(output).connect(mix.current ?? audio.destination);
 
     const voices = ambientBed.notes.map((frequency, index) => {
       const oscillator = audio.createOscillator();
@@ -44,7 +66,7 @@ export function useGameFeedback() {
       oscillator.detune.value = index % 2 === 0 ? -4 : 4;
       const voice = audio.createGain();
       voice.gain.value = 0.6 / (index + 1);
-      oscillator.connect(voice).connect(master);
+      oscillator.connect(voice).connect(filter);
       oscillator.start();
       return oscillator;
     });
@@ -54,17 +76,19 @@ export function useGameFeedback() {
     breath.frequency.value = 1 / ambientBed.period;
     const depth = audio.createGain();
     depth.gain.value = ambientBed.swell;
-    breath.connect(depth).connect(master.gain);
+    breath.connect(depth).connect(output.gain);
     breath.start();
 
-    ambient.current = {
+    bed.current = {
+      gain: output,
       stop: () => {
-        master.gain.cancelScheduledValues(audio.currentTime);
-        master.gain.setTargetAtTime(0.0001, audio.currentTime, 0.35);
+        output.gain.cancelScheduledValues(audio.currentTime);
+        output.gain.setTargetAtTime(0.0001, audio.currentTime, 0.35);
         window.setTimeout(() => {
           for (const voice of voices) voice.stop();
           breath.stop();
-          master.disconnect();
+          filter.disconnect();
+          output.disconnect();
         }, 900);
       },
     };
@@ -79,18 +103,29 @@ export function useGameFeedback() {
 
   useEffect(() => {
     soundRef.current = soundOn;
-    if (soundOn && armed.current) startAmbient();
-    else stopAmbient();
-  }, [soundOn, startAmbient, stopAmbient]);
+    if (soundOn && armed.current) startBed();
+    else stopBed();
+  }, [soundOn, startBed, stopBed]);
 
-  useEffect(() => () => stopAmbient(), [stopAmbient]);
+  useEffect(() => () => stopBed(), [stopBed]);
 
   const arm = useCallback(() => {
     armed.current = true;
-    if (!context.current) context.current = new AudioContext();
+    if (!context.current) {
+      const audio = new AudioContext();
+      const compressor = audio.createDynamicsCompressor();
+      compressor.threshold.value = -20;
+      compressor.knee.value = 14;
+      compressor.ratio.value = 6;
+      compressor.attack.value = 0.004;
+      compressor.release.value = 0.18;
+      compressor.connect(audio.destination);
+      context.current = audio;
+      mix.current = compressor;
+    }
     if (context.current.state === "suspended") void context.current.resume();
-    if (soundRef.current) startAmbient();
-  }, [startAmbient]);
+    if (soundRef.current) startBed();
+  }, [startBed]);
 
   const toggle = useCallback(() => setSoundOn((on) => {
     const next = !on;
@@ -105,12 +140,24 @@ export function useGameFeedback() {
     return next;
   }), []);
 
+  const silence = useCallback((cue: Cue) => {
+    const voice = sounding.current.find((entry) => entry.cue === cue);
+    if (!voice) return;
+    sounding.current = sounding.current.filter((entry) => entry !== voice);
+    voice.stop();
+  }, []);
+
   const play = useCallback((cue: Cue) => {
     if (document.hidden) return;
 
+    const now = Date.now();
+    const decision = judgeCue(cue, now, { lastPlayed: lastPlayed.current, sounding: sounding.current });
+    if (decision.verdict === "repeat" || decision.verdict === "crowded" || decision.verdict === "masked") return;
+    if (decision.verdict === "preempt") silence(decision.cue);
+    lastPlayed.current[cue] = now;
+
     // Touch and sound are separate preferences: a muted phone can still buzz.
     if (hapticsOn) {
-      const now = Date.now();
       if (cue !== "tap" || now - lastBuzz.current > 60) navigator.vibrate?.(hapticPattern(cue));
       lastBuzz.current = now;
     }
@@ -120,18 +167,11 @@ export function useGameFeedback() {
 
     const voice = soundPack[cue];
     const start = audio.currentTime + 0.01;
-
-    const compressor = audio.createDynamicsCompressor();
-    compressor.threshold.value = -20;
-    compressor.knee.value = 14;
-    compressor.ratio.value = 6;
-    compressor.attack.value = 0.004;
-    compressor.release.value = 0.18;
-    compressor.connect(audio.destination);
+    const nodes: OscillatorNode[] = [];
 
     const bus = audio.createGain();
     bus.gain.value = voice.gain;
-    bus.connect(compressor);
+    bus.connect(mix.current ?? audio.destination);
 
     voice.notes.forEach((frequency, index) => {
       const at = start + index * voice.spacing;
@@ -145,6 +185,7 @@ export function useGameFeedback() {
       oscillator.connect(envelope).connect(bus);
       oscillator.start(at);
       oscillator.stop(at + voice.length + 0.05);
+      nodes.push(oscillator);
     });
 
     if (voice.bass) {
@@ -158,31 +199,64 @@ export function useGameFeedback() {
       oscillator.connect(envelope).connect(bus);
       oscillator.start(start);
       oscillator.stop(start + voice.length * 1.6 + 0.05);
+      nodes.push(oscillator);
     }
 
+    let source: AudioBufferSourceNode | null = null;
     if (voice.noise) {
-      const frames = Math.max(1, Math.floor(audio.sampleRate * 0.24));
+      const tail = noiseTailMs / 1_000;
+      const frames = Math.max(1, Math.floor(audio.sampleRate * tail));
       const buffer = audio.createBuffer(1, frames, audio.sampleRate);
       const samples = buffer.getChannelData(0);
       for (let index = 0; index < frames; index += 1) samples[index] = Math.random() * 2 - 1;
-      const source = audio.createBufferSource();
+      source = audio.createBufferSource();
       source.buffer = buffer;
       const filter = audio.createBiquadFilter();
       filter.type = "bandpass";
       filter.Q.value = 0.9;
       filter.frequency.setValueAtTime(voice.noise.from, start);
-      filter.frequency.exponentialRampToValueAtTime(voice.noise.to, start + 0.2);
+      filter.frequency.exponentialRampToValueAtTime(voice.noise.to, start + tail - 0.04);
       const envelope = audio.createGain();
       envelope.gain.setValueAtTime(0.0001, start);
       envelope.gain.exponentialRampToValueAtTime(1, start + 0.03);
-      envelope.gain.exponentialRampToValueAtTime(0.0001, start + 0.24);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, start + tail);
       const level = audio.createGain();
       level.gain.value = voice.noise.gain;
-      source.connect(filter).connect(envelope).connect(level).connect(compressor);
+      source.connect(filter).connect(envelope).connect(level).connect(bus);
       source.start(start);
-      source.stop(start + 0.26);
+      source.stop(start + tail + 0.02);
     }
-  }, [hapticsOn, soundOn]);
+
+    const ended = voiceLengthMs(cue);
+    const entry: Voice = {
+      cue,
+      startedAt: now,
+      stop: () => {
+        for (const node of nodes) {
+          try {
+            node.stop();
+          } catch {
+            /* already finished */
+          }
+        }
+        if (source) {
+          try {
+            source.stop();
+          } catch {
+            /* already finished */
+          }
+        }
+        bus.gain.setTargetAtTime(0, audio.currentTime, 0.02);
+        window.setTimeout(() => bus.disconnect(), 120);
+      },
+    };
+    sounding.current = [...sounding.current.filter((other) => other.cue !== cue), entry];
+    duckBed();
+    window.setTimeout(() => {
+      sounding.current = audibleVoices(Date.now(), sounding.current);
+      duckBed();
+    }, ended + 40);
+  }, [duckBed, hapticsOn, silence, soundOn]);
 
   return { soundOn, hapticsOn, toggle, toggleHaptics, arm, play };
 }
