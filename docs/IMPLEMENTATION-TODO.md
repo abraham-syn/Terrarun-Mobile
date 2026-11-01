@@ -55,7 +55,7 @@ Status values: `DONE` is implemented and tested in the repository; `PARTIAL` has
 
 - [x] DONE — Two-second how-to-play load briefing, GPS camera focus, animated map marker/trail, tactile reward moments, DiceBear avatars, DotLottie claim effect and Kenney character assets.
 - [~] PARTIAL — “Helicopter” camera is a short map fly-in that now lands itself at street level (the map’s own zoom ceiling, one shared constant for the landing and the pinch limit), so nobody has to pinch in after the descent; reduced motion opens directly at that level. A real menu city-camera sequence and a richer game-world layer remain.
-- [~] PARTIAL — A coherent sound pack and mix rules exist: the street bed and every cue now share one compressor, a cue cannot repeat inside one stride, a fourth voice is turned away unless the newcomer is a once-per-run moment, a tap is never allowed over a prize, and the bed ducks while anything is ringing. An event motion system and a device performance budget remain.
+- [~] PARTIAL — A coherent sound pack and mix rules exist: the street bed and every cue now share one compressor, a cue cannot repeat inside one stride, a fourth voice is turned away unless the newcomer is a once-per-run moment, a tap is never allowed over a prize, and the bed ducks while anything is ringing. Every celebration surface moves from two named curves and three named durations instead of a bounce each component invented for itself; a device performance budget remains.
 - [ ] TODO — Move beyond HUD-on-a-map into the requested illustrated/3D living Lagos game-world, without copying LagosLife assets or UI.
 - [ ] TODO — Formal visual QA across 320px mobile, modern Android/iOS browsers, reduced motion, contrast and touch-target accessibility.
 
