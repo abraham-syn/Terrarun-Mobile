@@ -15,6 +15,7 @@ import { useAuthSession } from "@/hooks/use-auth-session";
 import { useRunTracker } from "@/hooks/use-run-tracker";
 import { useTerraRunAnalytics } from "@/hooks/use-terrarun-analytics";
 import { useGameFeedback } from "@/hooks/use-game-feedback";
+import { useDeviceBudget } from "@/hooks/use-performance-budget";
 import { gameCopy } from "@/lib/game-copy";
 import { COSMETIC_EVENT, readCosmetics, type CosmeticPreferences } from "@/lib/cosmetics";
 
@@ -76,6 +77,9 @@ export function TerraRunApp() {
     return () => { cancelled = true; };
   }, [session?.access_token]);
   const { soundOn, hapticsOn, toggle: toggleSound, toggleHaptics, arm: armFeedback, play: playFeedback } = useGameFeedback();
+  // A looping Lottie is a permanent frame tax, so the phone that cannot pay it
+  // does not see the sparkle at all.
+  const { budget: streetBudget } = useDeviceBudget();
 
   // `play` gets a new identity whenever the sound preference flips. Reading it
   // through a ref keeps that flip from re-arming the splash timer, which would
@@ -352,7 +356,7 @@ export function TerraRunApp() {
           <div className="mission-hud__quests" aria-label="Today's quests">
             {quests.map((quest) => <span key={quest.id} className={quest.done ? "is-done" : quest.id === nextQuest?.id ? "is-active" : ""} title={quest.label} />)}
           </div>
-          <ClaimSparkle active={run.isRunning} />
+          <ClaimSparkle active={run.isRunning && streetBudget.effects} />
         </aside>
 
         <div className="map-controls">

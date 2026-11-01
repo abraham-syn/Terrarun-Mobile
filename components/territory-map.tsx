@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import MapView, { Layer, Marker, Source } from "react-map-gl/maplibre";
 import type { LayerProps, MapRef } from "react-map-gl/maplibre";
 import { RunnerAvatar } from "@/components/runner-avatar";
+import { usePerformanceBudget } from "@/hooks/use-performance-budget";
 import { applyToonCity } from "@/lib/city-style";
 import { runnerSprites, trailColours } from "@/lib/cosmetics";
 import type { Coordinate } from "@/lib/distance";
@@ -122,13 +123,13 @@ const territoryOutlines: LayerProps = {
   },
 };
 
-const tileFeature = (tile: TerritoryTile, currentUserId?: string, currentSquadId?: string | null) => {
+const tileFeature = (tile: TerritoryTile, currentUserId?: string, currentSquadId?: string | null, extruded = true) => {
   const coordinates = tileRing(tile.tile_id);
   if (coordinates.length === 0) return null;
   const allegiance = allegianceOf(tile, currentUserId, currentSquadId);
   return {
     type: "Feature" as const,
-    properties: { ...tile, allegiance, elevation: hexSurface(tile.strength, allegiance).height },
+    properties: { ...tile, allegiance, elevation: extruded ? hexSurface(tile.strength, allegiance).height : 0 },
     geometry: { type: "Polygon" as const, coordinates: [coordinates] },
   };
 };
@@ -149,6 +150,7 @@ export function TerritoryMap({ location, path, tiles = [], charted, runnerName =
   const userMovedMap = useRef(false);
   const lastFocusSignal = useRef(focusSignal);
   const phaseRef = useRef<DayPhase>("day");
+  const { rings, budget } = usePerformanceBudget();
 
   const longitude = location?.coords.longitude ?? 3.3792;
   const latitude = location?.coords.latitude ?? 6.5244;
@@ -171,12 +173,11 @@ export function TerritoryMap({ location, path, tiles = [], charted, runnerName =
   const boardLatitude = Math.round(latitude * 1000) / 1000;
   const boardLongitude = Math.round(longitude * 1000) / 1000;
   const patch: GridCell[] = useMemo(
-    () => aroundPoint({ latitude: boardLatitude, longitude: boardLongitude }, 4),
-    [boardLatitude, boardLongitude],
+    () => aroundPoint({ latitude: boardLatitude, longitude: boardLongitude }, rings),
+    [boardLatitude, boardLongitude, rings],
   );
 
-  const claimed = useMemo(() => new Set(tiles.map((tile) => tile.tile_id)), [tiles]);
-  // No exploration payload yet (signed out, first frame) means no fog at all —
+  const claimed = useMemo(() => new Set(tiles.map((tile) => tile.tile_id)), [tiles]);  // No exploration payload yet (signed out, first frame) means no fog at all —
   // the board stays the neutral hex grid it has always been.
   const chartedSet = useMemo(() => (charted ? new Set(charted) : null), [charted]);
   const boardData = useMemo(
@@ -197,11 +198,11 @@ export function TerritoryMap({ location, path, tiles = [], charted, runnerName =
     () => ({
       type: "FeatureCollection" as const,
       features: tiles.flatMap((tile) => {
-        const feature = tileFeature(tile, currentUserId, currentSquadId);
+        const feature = tileFeature(tile, currentUserId, currentSquadId, budget.effects);
         return feature ? [feature] : [];
       }),
     }),
-    [currentSquadId, currentUserId, tiles],
+    [budget.effects, currentSquadId, currentUserId, tiles],
   );
 
   const ownedAnchor = useMemo(() => tiles.filter((tile) => tile.owner_id === currentUserId).sort((a, b) => b.strength - a.strength)[0], [currentUserId, tiles]);
@@ -219,8 +220,8 @@ export function TerritoryMap({ location, path, tiles = [], charted, runnerName =
       const current = byRunner.get(tile.owner_id);
       if (!current || tile.strength > current.strength) byRunner.set(tile.owner_id, { id: tile.owner_id, username: tile.owner_username || "Rival runner", latitude: centre.latitude, longitude: centre.longitude, strength: tile.strength, squadId: tile.squad_id });
     }
-    return [...byRunner.values()].slice(0, 7);
-  }, [currentSquadId, currentUserId, tiles]);
+    return [...byRunner.values()].slice(0, budget.rivalCards);
+  }, [budget.rivalCards, currentSquadId, currentUserId, tiles]);
 
   const surface = () => {
     const map = mapRef.current?.getMap();
@@ -257,7 +258,7 @@ export function TerritoryMap({ location, path, tiles = [], charted, runnerName =
     seenTiles.current = ids;
     // First paint is not a capture, and neither is a poll that came back empty
     // and refilled; only ground that actually changed hands should flash.
-    if (!previous || previous.size === 0 || reducedMotion()) return;
+    if (!previous || previous.size === 0 || reducedMotion() || !budget.effects) return;
     const gained = tiles.filter((tile) => !previous.has(tile.tile_id));
     if (gained.length === 0) return;
     const features = gained.flatMap((tile) => {
@@ -290,10 +291,10 @@ export function TerritoryMap({ location, path, tiles = [], charted, runnerName =
     };
     frame = window.requestAnimationFrame(burn);
     return () => window.cancelAnimationFrame(frame);
-  }, [currentSquadId, currentUserId, tiles]);
+  }, [budget.effects, currentSquadId, currentUserId, tiles]);
 
   useEffect(() => {
-    if (reducedMotion()) return;
+    if (reducedMotion() || !budget.effects) return;
     let frame = 0;
     let last = 0;
     const pulse = (time: number) => {
@@ -310,7 +311,7 @@ export function TerritoryMap({ location, path, tiles = [], charted, runnerName =
     };
     frame = window.requestAnimationFrame(pulse);
     return () => window.cancelAnimationFrame(frame);
-  }, []);
+  }, [budget.effects]);
 
   useEffect(() => {
     const wasAskedToFocus = lastFocusSignal.current !== focusSignal;
