@@ -9,6 +9,7 @@
  */
 
 export type AreaBattle = { leader: string; leader_claims: number; challenger: string; behind: number };
+export type HeatRow = { area: string; claims: number; rank: number; gap: number; momentum: number | null };
 export type CupRow = { area: string; tiles: number };
 export type Cup = {
   leader: CupRow | null;
@@ -16,14 +17,29 @@ export type Cup = {
   mine: (CupRow & { gap: number }) | null;
 };
 
+function counted(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
+
 export function areaBattleCard(battle: AreaBattle | null | undefined): { headline: string; detail: string } {
   if (!battle || battle.leader_claims <= 0) {
     return { headline: "No district has claimed ground yet", detail: "The first loop of the week opens the area board." };
   }
   return {
     headline: `${battle.leader} is leading ${battle.challenger}`,
-    detail: `${battle.behind} claim${battle.behind === 1 ? "" : "s"} apart this week · ${battle.leader_claims} by the leaders.`,
+    detail: `${counted(battle.behind, "claim")} apart this week · ${battle.leader_claims} by the leaders.`,
   };
+}
+
+export function areaHeatCard(mine: HeatRow, areas: readonly HeatRow[]): { headline: string; detail: string; leading: boolean } {
+  const leader = areas[0];
+  const pace = mine.momentum === null ? "" : ` · ${mine.momentum >= 0 ? "+" : ""}${mine.momentum}% vs last week`;
+  const detail = `${counted(mine.claims, "block")} moved this week${pace} · #${mine.rank} of ${areas.length}`;
+  // A board of zeroes still ranks someone first, which is how an empty district
+  // came to be told it "holds the city" and another that it sat "0 blocks behind".
+  if (!leader || leader.claims <= 0) return { headline: "No district has moved this week yet", detail, leading: false };
+  if (mine.rank === 1) return { headline: "Your district holds the city.", detail, leading: true };
+  return { headline: `${counted(mine.gap, "block")} behind ${leader.area}`, detail, leading: false };
 }
 
 export function cupHoldsGround(entries: readonly CupRow[]): boolean {
