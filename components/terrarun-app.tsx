@@ -17,6 +17,7 @@ import { useTerraRunAnalytics } from "@/hooks/use-terrarun-analytics";
 import { useGameFeedback } from "@/hooks/use-game-feedback";
 import { useDeviceBudget } from "@/hooks/use-performance-budget";
 import { gameCopy } from "@/lib/game-copy";
+import { freezeAction } from "@/lib/streak-offer";
 import { COSMETIC_EVENT, readCosmetics, type CosmeticPreferences } from "@/lib/cosmetics";
 import { rewardCascade } from "@/lib/reward-cascade";
 
@@ -47,7 +48,9 @@ export function TerraRunApp() {
   const [splashStep, setSplashStep] = useState(0);
   const [quests, setQuests] = useState<DailyQuest[]>([]);
   const [cityRank, setCityRank] = useState<number | null>(null);
-  const [streak, setStreak] = useState<{ days: number; best: number; today: boolean; atRisk: boolean } | null>(null);
+  const [streak, setStreak] = useState<{ days: number; best: number; today: boolean; atRisk: boolean; freezePrice: number | null } | null>(null);
+  const [tokens, setTokens] = useState<number | null>(null);
+  const [streakNotice, setStreakNotice] = useState("");
   const [defence, setDefence] = useState<{ days: number; best: number; today: boolean } | null>(null);
   const [consistency, setConsistency] = useState<number | null>(null);
   const [level, setLevel] = useState<{ level: number; level_xp: number; next_level_xp: number } | null>(null);
@@ -148,17 +151,23 @@ export function TerraRunApp() {
   const refreshGame = useCallback(async () => {
     if (!API_BASE_URL || !session) return;
     const headers = { Authorization: `Bearer ${session.access_token}` };
-    const [questBoard, stats] = await Promise.all([
+    const [questBoard, stats, bank] = await Promise.all([
       fetch(`${API_BASE_URL}/api/game/quests`, { headers }),
       fetch(`${API_BASE_URL}/api/territory/stats`, { headers }),
+      fetch(`${API_BASE_URL}/api/store/me`, { headers }),
     ]);
     if (questBoard.ok) {
       const data = await questBoard.json() as { daily: DailyQuest[] };
       setQuests(data.daily);
     }
+    if (bank.ok) {
+      const data = await bank.json() as { tokens?: number };
+      setTokens(data.tokens ?? 0);
+    }
     if (stats.ok) {
       const data = await stats.json() as {
         city_rank: number; streak_days?: number; streak_best?: number; streak_today?: boolean; streak_at_risk?: boolean;
+        streak_freeze_price?: number | null;
         defence_days?: number; defence_best?: number; defence_today?: boolean; consistency?: number;
         level?: number; level_xp?: number; next_level_xp?: number;
       };
@@ -168,6 +177,7 @@ export function TerraRunApp() {
         best: data.streak_best ?? 0,
         today: data.streak_today ?? false,
         atRisk: data.streak_at_risk ?? false,
+        freezePrice: data.streak_freeze_price ?? null,
       });
       setDefence({
         days: data.defence_days ?? 0,
@@ -314,6 +324,29 @@ export function TerraRunApp() {
   const nextQuest = quests.find((quest) => !quest.done) ?? null;
   const shownQuest = nextQuest ?? quests[0] ?? null;
   const questXp = quests.reduce((total, quest) => total + (quest.done ? quest.xp : 0), 0);
+  const freeze = streak
+    ? freezeAction({ days: streak.days, todayRan: streak.today, price: streak.freezePrice, tokens: tokens ?? 0 })
+    : { visible: false, label: "", disabled: true, hint: "" };
+
+  const holdStreak = useCallback(async () => {
+    if (!session || !API_BASE_URL) return;
+    const response = await fetch(`${API_BASE_URL}/api/store/streak-freeze`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+    });
+    const data = await response.json().catch(() => ({})) as {
+      detail?: string; streak_days?: number; wallet?: { tokens?: number };
+    };
+    if (!response.ok) {
+      setStreakNotice(data.detail ?? "The city could not hold today. Try again in a moment.");
+      return;
+    }
+    armFeedback();
+    playFeedback("reward");
+    setTokens(data.wallet?.tokens ?? null);
+    setStreakNotice(`Today is held. ${data.streak_days ?? streak?.days ?? 0} days survive the miss.`);
+    void refreshGame();
+  }, [armFeedback, playFeedback, refreshGame, session, streak?.days]);
 
   if (loading) {
     const lesson = splashLessons[splashStep];
@@ -349,6 +382,13 @@ export function TerraRunApp() {
                 title={`${streak.days === 0 ? gameCopy.streak_broken.title : streak.atRisk ? gameCopy.streak_risk.title : `${streak.days}-day streak.`} Best: ${streak.best}.`}
               >
                 <b>✦</b>{streak.days > 0 && <span>{streak.days}</span>}<small>{streak.days === 0 ? "START AGAIN" : streak.atRisk ? "RUN TODAY" : "DAY STREAK"}</small>
+                {freeze.visible && <button
+                  type="button"
+                  className="streak-freeze__button"
+                  onClick={() => { if (streakNotice) setStreakNotice(""); void holdStreak(); }}
+                  disabled={freeze.disabled}
+                  title={freeze.hint}
+                >{freeze.label}</button>}
               </span>
             )}
             <button className="sound-toggle" onClick={() => { armFeedback(); toggleSound(); }} aria-pressed={soundOn} aria-label={soundOn ? "Turn game sounds off" : "Turn game sounds on"}>{soundOn ? "♬" : "♩"}</button>
@@ -397,6 +437,7 @@ export function TerraRunApp() {
           <div><p>YOUR MAP IS READY</p><b>It&apos;s waiting for you.</b><small>Tap Start run. Move. Claim purple.</small></div>
         </aside>}
         {run.error && <p className="run-error">{run.error}{run.canResume && <button onClick={discard}>Discard saved run</button>}</p>}
+        {streakNotice && <p className="streak-notice" aria-live="polite">{streakNotice}<button onClick={() => setStreakNotice("")} aria-label="Dismiss streak message">×</button></p>}
         {run.queued > 0 && <p className="run-queued" aria-live="polite">{run.queued} GPS point{run.queued === 1 ? "" : "s"} saved on this device. They sync when you are back online.</p>}
         {run.summary && <aside className="run-recap" aria-live="polite"><span>✦</span><div><p>RUN SAVED</p><b>{run.summary.claimed + run.summary.enclosed} blocks · {Math.round(run.distanceMeters)}m</b><small>{run.summary.rewards_held ? "GPS check held this run's rewards. The run stays in your history." : run.summary.rewards?.length ? `+${run.summary.xp} XP · ${run.summary.rewards.length} reward${run.summary.rewards.length === 1 ? "" : "s"} banked` : `+${run.summary.xp} XP · saved to your city history`}</small></div><button onClick={dismissSummary} aria-label="Close run recap">×</button></aside>}
         <div className="territory-legend" aria-label="Territory colours"><span><i className="mine" /> Yours</span><span><i className="rival" /> Rival</span><span><i className="open" /> Open</span>{charted && <span><i className="fog" /> Fog</span>}</div>

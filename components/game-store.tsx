@@ -4,14 +4,17 @@ import { type CSSProperties, FormEvent, useEffect, useMemo, useState } from "rea
 import { saveCosmetic } from "@/lib/cosmetics";
 import { campaignPerformance, campaignStateLabel } from "@/lib/sponsor-report";
 import { dropTableLines, guaranteeLine, type Drop, type Guarantee } from "@/lib/drop-odds";
+import { shelfBadge, shelfTurnover } from "@/lib/weekly-shelf";
 
 type StoreItem = {
   sku: string; name: string; description: string; kind: "trail" | "avatar" | "emote";
   currency: "TOKENS" | "NGN"; price: number; accent: string; asset?: string | null; cosmetic_only: boolean;
+  featured?: boolean; shelf_price?: number;
 };
 type SponsorPack = { sku: string; name: string; amount_kobo: number; days: number; currency: "NGN"; review_required: boolean };
+type Shelf = { skus: string[]; discount_percent: number; resets_on: string; note?: string };
 type Wallet = { tokens: number; lifetime_earned: number; owned: Array<{ sku: string; equipped: boolean; source: string }>; payments_enabled: boolean; token_note: string };
-type Catalog = { items: StoreItem[]; sponsor_packs: SponsorPack[]; rules: string[]; drops?: Drop[]; guarantee?: Guarantee };
+type Catalog = { items: StoreItem[]; sponsor_packs: SponsorPack[]; rules: string[]; drops?: Drop[]; guarantee?: Guarantee; shelf?: Shelf };
 type Campaign = {
   id: string; area: string; title: string; status: string; live: boolean;
   impressions: number; clicks: number; ctr: number;
@@ -149,12 +152,15 @@ export function GameStore({ accessToken, open, onClose, onEquip }: { accessToken
       <div><p className="kicker">THE LOCKER · NO PAY-TO-WIN</p><h2>Make your run look loud.</h2><small>Everything here is visual. Your feet still do the claiming.</small></div>
     </header>
     {!accessToken ? <p className="hub-notice">Create your runner to earn Scout Tokens and open the locker.</p> : <><section className="token-bank"><span>✦</span><div><small>SCOUT TOKENS</small><b>{wallet?.tokens ?? "—"}</b><p>Earned by verified movement. Not cash. Not transferable.</p></div><strong>{wallet?.lifetime_earned ?? 0} earned</strong></section>
+      {(catalog?.shelf?.skus.length ?? 0) > 0 && <p className="store-shelf" aria-live="polite"><b>ON THE SHELF THIS WEEK</b><small>{shelfTurnover(catalog?.shelf?.resets_on, new Date())} · {catalog?.shelf?.discount_percent}% off these two</small></p>}
       <section className="store-grid">{catalog?.items.map((item) => {
         const ownership = owned.get(item.sku); const isEquipped = Boolean(ownership?.equipped);
-        return <article className="store-card" key={item.sku} style={{ "--item-accent": item.accent } as CSSProperties}>
-          <div className="store-card__art">{item.asset ? <img src={item.asset} alt="" /> : item.kind === "trail" ? <span className="trail-swatch">〰</span> : <span>✦</span>}</div>
+        const quote = shelfBadge(item);
+        return <article className={`store-card${item.featured ? " store-card--shelf" : ""}`} key={item.sku} style={{ "--item-accent": item.accent } as CSSProperties}>
+          <div className="store-card__art">{item.asset ? <img src={item.asset} alt="" /> : item.kind === "trail" ? <span className="trail-swatch">〰</span> : <span>✦</span>}{quote && <em className="store-card__shelf">{quote.label}</em>}</div>
           <p>{item.kind}</p><h3>{item.name}</h3><small>{item.description}</small>
-          <footer>{ownership ? <button disabled={busy === item.sku || isEquipped} onClick={() => void equip(item)}>{isEquipped ? "Equipped" : busy === item.sku ? "Equipping" : "Equip"}</button> : item.currency === "TOKENS" ? <button disabled={busy === item.sku} onClick={() => void redeem(item)}>{busy === item.sku ? "Unlocking" : `${item.price} ✦`}</button> : <button disabled={!wallet?.payments_enabled || busy === item.sku} onClick={() => setCheckoutSku(item.sku)}>{wallet?.payments_enabled ? naira(item.price) : "Soon"}</button>}</footer>
+          {quote && <p className="store-card__price"><b>{quote.now}</b><s>{quote.was}</s></p>}
+          <footer>{ownership ? <button disabled={busy === item.sku || isEquipped} onClick={() => void equip(item)}>{isEquipped ? "Equipped" : busy === item.sku ? "Equipping" : "Equip"}</button> : item.currency === "TOKENS" ? <button disabled={busy === item.sku} onClick={() => void redeem(item)}>{busy === item.sku ? "Unlocking" : `${item.shelf_price ?? item.price} ✦`}</button> : <button disabled={!wallet?.payments_enabled || busy === item.sku} onClick={() => setCheckoutSku(item.sku)}>{wallet?.payments_enabled ? naira(item.price) : "Soon"}</button>}</footer>
         </article>;
       })}</section>
       <section className="store-rules"><b>Fair-play promise</b>{catalog?.rules.map((rule) => <small key={rule}>• {rule}</small>)}</section>
