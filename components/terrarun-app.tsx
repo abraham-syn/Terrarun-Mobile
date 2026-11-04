@@ -18,6 +18,7 @@ import { useGameFeedback } from "@/hooks/use-game-feedback";
 import { useDeviceBudget } from "@/hooks/use-performance-budget";
 import { gameCopy } from "@/lib/game-copy";
 import { COSMETIC_EVENT, readCosmetics, type CosmeticPreferences } from "@/lib/cosmetics";
+import { rewardCascade } from "@/lib/reward-cascade";
 
 const tips = [
   "Take the well-lit route today.",
@@ -53,6 +54,7 @@ export function TerraRunApp() {
   const [currentSquadId, setCurrentSquadId] = useState<string | null>(null);
   const [selectedRival, setSelectedRival] = useState<MapRival | null>(null);
   const [celebration, setCelebration] = useState<GameNotice | null>(null);
+  const [cascade, setCascade] = useState<GameNotice[]>([]);
   const [showCityDrop, setShowCityDrop] = useState(false);
   const [focusSignal, setFocusSignal] = useState(0);
   const [cosmetics, setCosmetics] = useState<CosmeticPreferences>({ trailSku: "trail_default", avatarSku: null });
@@ -296,7 +298,16 @@ export function TerraRunApp() {
     if (!run.summary) return;
     playFeedback("finish");
     void refreshGame();
-    setCelebration({ id: `saved-${Date.now()}`, title: gameCopy.saved.title, body: run.summary.claimed || run.summary.enclosed ? `${run.summary.claimed + run.summary.enclosed} blocks changed colour. +${run.summary.xp} XP saved.` : gameCopy.saved.body, tone: "prize", xp: run.summary.xp });
+    const blocks = run.summary.claimed + run.summary.enclosed;
+    setCascade(rewardCascade(
+      (run.summary.rewards ?? []).map((reward) => ({ title: reward.title, body: reward.body, xp: reward.xp ?? 0 })),
+      {
+        title: gameCopy.saved.title,
+        body: blocks ? `${blocks} blocks changed colour.` : gameCopy.saved.body,
+        xp: run.summary.xp,
+        held: run.summary.rewards_held,
+      },
+    ));
   }, [playFeedback, refreshGame, run.summary]);
 
   const distance = useMemo(() => (run.distanceMeters / 1000).toFixed(2), [run.distanceMeters]);
@@ -387,7 +398,7 @@ export function TerraRunApp() {
         </aside>}
         {run.error && <p className="run-error">{run.error}{run.canResume && <button onClick={discard}>Discard saved run</button>}</p>}
         {run.queued > 0 && <p className="run-queued" aria-live="polite">{run.queued} GPS point{run.queued === 1 ? "" : "s"} saved on this device. They sync when you are back online.</p>}
-        {run.summary && <aside className="run-recap" aria-live="polite"><span>✦</span><div><p>RUN SAVED</p><b>{run.summary.claimed + run.summary.enclosed} blocks · {Math.round(run.distanceMeters)}m</b><small>{run.summary.rewards_held ? "GPS check held this run's rewards. The run stays in your history." : `+${run.summary.xp} XP · ${run.summary.rewards[0]?.title ?? "Your city history updated"}`}</small></div><button onClick={dismissSummary} aria-label="Close run recap">×</button></aside>}
+        {run.summary && <aside className="run-recap" aria-live="polite"><span>✦</span><div><p>RUN SAVED</p><b>{run.summary.claimed + run.summary.enclosed} blocks · {Math.round(run.distanceMeters)}m</b><small>{run.summary.rewards_held ? "GPS check held this run's rewards. The run stays in your history." : run.summary.rewards?.length ? `+${run.summary.xp} XP · ${run.summary.rewards.length} reward${run.summary.rewards.length === 1 ? "" : "s"} banked` : `+${run.summary.xp} XP · saved to your city history`}</small></div><button onClick={dismissSummary} aria-label="Close run recap">×</button></aside>}
         <div className="territory-legend" aria-label="Territory colours"><span><i className="mine" /> Yours</span><span><i className="rival" /> Rival</span><span><i className="open" /> Open</span>{charted && <span><i className="fog" /> Fog</span>}</div>
         <div className="smart-tip">✦ {tip}</div>
         {selectedRival && <aside className="rival-card" aria-label={`${selectedRival.username} actions`}>
@@ -396,7 +407,7 @@ export function TerraRunApp() {
           <div><p>RIVAL RUNNER</p><h2>{selectedRival.username}</h2><small>Holding a {selectedRival.strength}% strong block nearby</small></div>
           <div className="rival-card__actions"><button onClick={() => void signalRival("HYPE")}>👏 Hype</button><button onClick={() => void signalRival("CHALLENGE")}>⚡ I&apos;m coming</button><button onClick={() => void signalRival("DEFEND")}>🛡 Back off</button></div>
         </aside>}
-        <CityPulse accessToken={session?.access_token} userId={session?.user.id} notice={celebration} onDismiss={() => setCelebration(null)} onAppear={handleNotice} />
+        <CityPulse accessToken={session?.access_token} userId={session?.user.id} notice={celebration} queue={cascade} onDismiss={() => { if (cascade.length) setCascade((current) => current.slice(1)); else setCelebration(null); }} onAppear={handleNotice} />
         {showCityDrop && <GameKickoff
           rank={cityRank}
           onDismiss={() => { trackMilestone("onboarding_completed"); setShowCityDrop(false); }}

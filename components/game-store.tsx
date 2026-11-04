@@ -3,6 +3,7 @@
 import { type CSSProperties, FormEvent, useEffect, useMemo, useState } from "react";
 import { saveCosmetic } from "@/lib/cosmetics";
 import { campaignPerformance, campaignStateLabel } from "@/lib/sponsor-report";
+import { dropTableLines, guaranteeLine, type Drop, type Guarantee } from "@/lib/drop-odds";
 
 type StoreItem = {
   sku: string; name: string; description: string; kind: "trail" | "avatar" | "emote";
@@ -10,7 +11,7 @@ type StoreItem = {
 };
 type SponsorPack = { sku: string; name: string; amount_kobo: number; days: number; currency: "NGN"; review_required: boolean };
 type Wallet = { tokens: number; lifetime_earned: number; owned: Array<{ sku: string; equipped: boolean; source: string }>; payments_enabled: boolean; token_note: string };
-type Catalog = { items: StoreItem[]; sponsor_packs: SponsorPack[]; rules: string[] };
+type Catalog = { items: StoreItem[]; sponsor_packs: SponsorPack[]; rules: string[]; drops?: Drop[]; guarantee?: Guarantee };
 type Campaign = {
   id: string; area: string; title: string; status: string; live: boolean;
   impressions: number; clicks: number; ctr: number;
@@ -157,6 +158,7 @@ export function GameStore({ accessToken, open, onClose, onEquip }: { accessToken
         </article>;
       })}</section>
       <section className="store-rules"><b>Fair-play promise</b>{catalog?.rules.map((rule) => <small key={rule}>• {rule}</small>)}</section>
+      {(catalog?.drops?.length ?? 0) > 0 && <section className="store-drops"><b>Mystery drop · published odds</b>{dropTableLines(catalog?.drops ?? []).map((line) => <small key={line}>• {line}</small>)}<small className="store-drops__guarantee">{guaranteeLine(catalog?.guarantee ?? null)}</small></section>}
       {campaigns.length > 0 && <section className="campaign-report"><header><p className="kicker">YOUR CITY BEACONS</p><h3>What runners actually did.</h3></header>{campaigns.slice(0, 4).map((campaign) => <article key={campaign.id}><div><b>{campaign.title}</b><small>{campaign.area} · {campaignStateLabel(campaign)}</small></div><span>{campaignPerformance(campaign)}</span></article>)}<small className="campaign-report__note">Counted once per runner per day while the beacon is live.</small></section>}
       <section className="beacon-pitch"><span>▣</span><div><p className="kicker">FOR LOCAL BRANDS</p><h3>Put a beacon on the city board.</h3><small>Broad area only. Human review before it appears.</small></div><button disabled={!wallet?.payments_enabled} onClick={() => setSponsorOpen((value) => !value)}>{wallet?.payments_enabled ? "Book a beacon" : "Beacons soon"}</button></section>
       {checkoutSku && <form className="checkout-card" onSubmit={checkout}><button type="button" className="close" onClick={() => setCheckoutSku(null)} aria-label="Close checkout">×</button><p className="kicker">SECURE HOSTED CHECKOUT</p><h3>One last thing.</h3><small>Paystack needs an email for the receipt. It does not become your TerraRun sign-in.</small><input value={email} onChange={(event) => setEmail(event.target.value)} type="email" placeholder="Receipt email" required/><label><input type="checkbox" checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)}/> I am 18+ and understand this is a real-money cosmetic purchase.</label><button className="primary-action" disabled={busy === checkoutSku}>{busy === checkoutSku ? "Opening checkout" : "Continue to Paystack"}</button></form>}
