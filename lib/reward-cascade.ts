@@ -7,7 +7,7 @@
  * the rewards biggest-first, and rolls up the tail instead of dropping it.
  */
 
-export type RunReward = { title: string; body: string; xp: number };
+export type RunReward = { title: string; body: string; xp: number; tone?: "prize" | "claim" };
 export type RunSaved = { title: string; body: string; xp: number; held?: boolean };
 
 export type CascadeCard = {
@@ -25,6 +25,13 @@ export type CascadeCard = {
 };
 
 const noun = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+// A season mark is a trophy that pays no XP, so the server says how loud it is
+// rather than leaving the cascade to guess from a number.
+function loudness(reward: RunReward): CascadeCard["tone"] {
+  if (reward.tone === "prize" || reward.tone === "claim") return reward.tone;
+  return reward.xp > 0 ? "prize" : "claim";
+}
 
 export function rewardCascade(rewards: readonly RunReward[], saved: RunSaved, maxCards = 5): CascadeCard[] {
   const headline: CascadeCard = {
@@ -48,7 +55,7 @@ export function rewardCascade(rewards: readonly RunReward[], saved: RunSaved, ma
     id: `run-reward-${index}`,
     title: reward.title,
     body: reward.body,
-    tone: reward.xp > 0 ? "prize" : "claim",
+    tone: loudness(reward),
     xp: reward.xp || undefined,
   }));
   const hidden = ranked.length - shown.length;

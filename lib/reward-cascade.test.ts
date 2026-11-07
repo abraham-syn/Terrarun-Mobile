@@ -67,3 +67,21 @@ describe("the finish reward cascade", () => {
     expect(cards[0].detail).toBe("");
   });
 });
+
+describe("how loud a reward is allowed to be", () => {
+  it("keeps a trophy that pays no XP looking like a trophy", () => {
+    const cards = rewardCascade([
+      { title: "SEASON 1 · TIER 2", body: "On your ledger for good.", xp: 0, tone: "prize" },
+      { title: "BLOCK CLAIMED", body: "Fresh ground.", xp: 0, tone: "claim" },
+    ], HEADLINE);
+
+    expect(cards[1]).toMatchObject({ title: "SEASON 1 · TIER 2", tone: "prize" });
+    expect(cards[2]).toMatchObject({ tone: "claim" });
+  });
+
+  it("still falls back to the XP when a reward carries no tone", () => {
+    const cards = rewardCascade([{ title: "PERSONAL BEST", body: "Longest yet.", xp: 45 }], HEADLINE);
+
+    expect(cards[1]).toMatchObject({ tone: "prize" });
+  });
+});

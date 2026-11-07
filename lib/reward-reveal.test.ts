@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const app = readFileSync(new URL("../components/terrarun-app.tsx", import.meta.url), "utf8");
 const pulse = readFileSync(new URL("../components/city-pulse.tsx", import.meta.url), "utf8");
+const tracker = readFileSync(new URL("../hooks/use-run-tracker.ts", import.meta.url), "utf8");
 
 describe("the finish reveal wiring", () => {
   it("builds the saved card from every reward the run actually earned", () => {
@@ -22,5 +23,10 @@ describe("the finish reveal wiring", () => {
 
   it("keeps the held-rewards run honest about having earned nothing yet", () => {
     expect(app).toContain("held: run.summary.rewards_held");
+  });
+
+  it("carries the server's tone into the cascade instead of re-guessing it from XP", () => {
+    expect(app).toContain("tone: reward.tone");
+    expect(tracker).toContain('tone?: "prize" | "claim"');
   });
 });

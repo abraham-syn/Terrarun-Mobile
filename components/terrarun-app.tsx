@@ -310,7 +310,7 @@ export function TerraRunApp() {
     void refreshGame();
     const blocks = run.summary.claimed + run.summary.enclosed;
     setCascade(rewardCascade(
-      (run.summary.rewards ?? []).map((reward) => ({ title: reward.title, body: reward.body, xp: reward.xp ?? 0 })),
+      (run.summary.rewards ?? []).map((reward) => ({ title: reward.title, body: reward.body, xp: reward.xp ?? 0, tone: reward.tone })),
       {
         title: gameCopy.saved.title,
         body: blocks ? `${blocks} blocks changed colour.` : gameCopy.saved.body,

@@ -206,6 +206,24 @@ html[data-city-bloom="true"] .map-atmosphere::after { position:absolute; inset:0
 .consistency-strip b { font-size:1.05rem; line-height:1.1; }
 .consistency-strip small { font-size:.62rem; color:var(--muted); }
 .consistency-strip progress { width:56px; height:14px; accent-color:var(--game-ink); }
+.season-strip { display:grid; gap:9px; margin:0 0 14px; padding:13px 15px 15px; border:var(--game-border); border-radius:16px; background:var(--game-cyan); box-shadow:4px 4px 0 var(--game-ink); }
+.season-strip header { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+.season-strip header span { font-size:.62rem; font-weight:900; letter-spacing:.08em; }
+.season-strip header small { font-size:.6rem; font-weight:900; color:var(--territory-rival-dark); white-space:nowrap; }
+.season-strip__bar { display:grid; grid-template-columns:1fr auto; gap:10px; align-items:center; }
+.season-strip__bar progress { width:100%; height:16px; accent-color:var(--territory-mine); }
+.season-strip__bar b { font-size:.62rem; font-weight:900; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.season-strip__dots { display:flex; gap:6px; flex-wrap:wrap; }
+.season-strip__dots i { display:grid; place-items:center; width:25px; height:25px; border:2px solid var(--game-ink); border-radius:8px; font-size:.6rem; font-weight:900; font-style:normal; background:var(--game-paper); color:var(--muted); }
+.season-strip__dots i.is-reached { background:var(--territory-mine); color:var(--game-paper); box-shadow:2px 2px 0 var(--territory-mine-dark); }
+.season-strip__collection { font-size:.6rem; font-weight:700; }
+.board-fold { margin:0 0 14px; padding:0 14px; border:var(--game-border); border-radius:14px; background:var(--game-paper); box-shadow:3px 3px 0 var(--game-ink); }
+.board-fold > summary { cursor:pointer; list-style:none; padding:12px 0; font-size:.62rem; font-weight:900; letter-spacing:.08em; }
+.board-fold > summary::-webkit-details-marker { display:none; }
+.board-fold > summary::after { content:" BE"; }
+.board-fold[open] > summary::after { content:" B4"; }
+.board-fold section { margin:4px 0 14px; }
+@media (max-width:620px) { .season-strip { padding:12px 13px 14px; }.season-strip__bar { grid-template-columns:1fr; gap:6px; }.season-strip__bar b { justify-self:start; } }
 @media (prefers-reduced-motion:reduce) { .mission-hud__quests span.is-active { transform:none; } }
 
 /* Operator desk: two review queues, one secret, no game chrome. */
