@@ -320,6 +320,16 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .game-store { right:0; bottom:0; width:100%; max-height:calc(100dvh - 40px); border-radius:24px 24px 0 0; padding:20px 16px 28px; }
   .game-splash { padding:26px 22px 34px; }
 }
+/* The dock is taller than the old console, so every floating card is lifted
+   from its own height rather than from a guessed offset. */
+.game-shell { --nr-dock-h:182px; --nr-dock-bottom:88px; --nr-float:calc(var(--nr-dock-bottom) + var(--nr-dock-h) + 10px); }
+.game-shell .run-error, .game-shell .city-pulse, .game-shell .rival-card, .game-shell .map-waiting, .game-shell .smart-tip { bottom:var(--nr-float); }
+.game-shell .run-recap { bottom:calc(var(--nr-float) + 76px); }
+
+@media (max-width:620px) {
+  .game-shell { --nr-dock-h:172px; --nr-dock-bottom:84px; }
+}
+
 @media (prefers-reduced-motion:reduce) {
   .pulse-dot, .gps-pill--ready span { animation:none; }
 }
