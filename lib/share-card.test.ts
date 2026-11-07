@@ -2,20 +2,20 @@ import { describe, expect, it } from "vitest";
 import { cardCopy, distanceLabel, drawRunCard, shareAttributionUrl, type CardContext } from "./share-card";
 
 const fakeContext = () => {
-  const state = { texts: [] as string[], strokes: 0 };
+  const state = { texts: [] as string[], strokes: 0, fills: [] as string[], strokesByColour: [] as string[] };
   const ctx: CardContext = {
     fillStyle: "",
     strokeStyle: "",
     lineWidth: 1,
     font: "",
     textAlign: "left",
-    fillRect: () => undefined,
+    fillRect: () => { state.fills.push(String(ctx.fillStyle)); },
     fillText: (text) => { state.texts.push(text); },
     beginPath: () => undefined,
     moveTo: () => undefined,
     lineTo: () => undefined,
     closePath: () => undefined,
-    stroke: () => { state.strokes += 1; },
+    stroke: () => { state.strokes += 1; state.strokesByColour.push(String(ctx.strokeStyle)); },
   };
   return { ctx, state };
 };
@@ -62,6 +62,17 @@ describe("run card drawing", () => {
     expect(state.texts).toContain("3.2 km · LEKKI");
     expect(state.texts).toContain("@tola");
     expect(state.texts).toContain("TERRARUN.APP");
+  });
+
+  it("paints the receipt on the night board so it matches the app", () => {
+    const { ctx, state } = fakeContext();
+
+    drawRunCard(ctx, { claimed: 4, enclosed: 0, distanceMeters: 3_200, area: "Lekki", username: "tola" }, "terrarun.app");
+
+    expect(state.fills[0]).toBe("#0a0d09");
+    expect(state.strokesByColour).toContain("#d9ff3e");
+    expect(state.strokesByColour).toContain("#eef2e51f");
+    expect(state.fills).toContain("#ff5a2b");
   });
 
   it("does not multiply the block count on an empty run", () => {

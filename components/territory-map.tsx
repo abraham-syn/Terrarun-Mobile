@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import MapView, { Layer, Marker, Source } from "react-map-gl/maplibre";
 import type { LayerProps, MapRef } from "react-map-gl/maplibre";
+import { Flag, Navigation } from "lucide-react";
 import { RunnerAvatar } from "@/components/runner-avatar";
 import { usePerformanceBudget } from "@/hooks/use-performance-budget";
 import { applyToonCity } from "@/lib/city-style";
@@ -366,11 +367,11 @@ export function TerritoryMap({ location, path, tiles = [], charted, runnerName =
         )}
         {path.length > 1 && <Source id="route" type="geojson" data={route}><Layer {...routeGlowLayer} /><Layer {...routeCoreLayer} /></Source>}
         {liveTrailPoint && <Marker longitude={liveTrailPoint.longitude} latitude={liveTrailPoint.latitude} anchor="center"><div className="trail-head" aria-label="Live trail tip"><span /></div></Marker>}
-        {ownedPosition && <Marker longitude={ownedPosition.longitude} latitude={ownedPosition.latitude} anchor="bottom"><div className="territory-flag"><span>✦</span><div><small>YOUR TERRITORY</small><b>{runnerName}&apos;s purple blocks</b></div></div></Marker>}
+        {ownedPosition && <Marker longitude={ownedPosition.longitude} latitude={ownedPosition.latitude} anchor="bottom"><div className="territory-flag"><span><Flag size={14} strokeWidth={2.4} /></span><div><small>YOUR TERRITORY</small><b>{runnerName}&apos;s purple blocks</b></div></div></Marker>}
         {rivals.map((rival) => <Marker key={rival.id} longitude={rival.longitude} latitude={rival.latitude} anchor="bottom"><button className="rival-pin" onClick={() => onRivalSelect?.(rival)} aria-label={`Open ${rival.username}'s territory`}><span className="rival-pin__avatar"><RunnerAvatar seed={rival.username} size={38} /></span><span className="rival-pin__name">{rival.username}</span></button></Marker>)}
         {location && <Marker longitude={longitude} latitude={latitude} anchor="bottom">
           <div className="player-pin" aria-label="Your current GPS location">
-            <div className="player-pin__ring">{avatarSku && runnerSprites[avatarSku] ? <img className="player-pin__sprite" src={runnerSprites[avatarSku]} alt="" /> : <span>▲</span>}</div>
+            <div className="player-pin__ring">{avatarSku && runnerSprites[avatarSku] ? <img className="player-pin__sprite" src={runnerSprites[avatarSku]} alt="" /> : <Navigation size={19} strokeWidth={2.4} />}</div>
             <div className="player-pin__label"><b>{runnerName}</b><small>You are here · ±{Math.round(location.coords.accuracy)}m</small></div>
           </div>
         </Marker>}

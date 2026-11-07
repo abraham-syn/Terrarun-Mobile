@@ -75,11 +75,12 @@ export type CardContext = {
   stroke(): void;
 };
 
-const INK = "#161a16";
-const PAPER = "#fffdf6";
-const MINE = "#5b22d6";
-const LIME = "#caff47";
-const FOG = "#ffffff1f";
+const BOARD = "#0a0d09";
+const BONE = "#eef2e5";
+const MUTED = "#98a292";
+const LIME = "#d9ff3e";
+const EMBER = "#ff5a2b";
+const FOG = "#eef2e51f";
 
 const hexPoints = (cx: number, cy: number, radius: number): Array<[number, number]> =>
   Array.from({ length: 6 }, (_, index) => {
@@ -100,7 +101,7 @@ export const CARD_HEIGHT = 1350;
 
 export function drawRunCard(context: CardContext, run: SharedRun, host: string) {
   const copy = cardCopy(run, `https://${host}`);
-  context.fillStyle = MINE;
+  context.fillStyle = BOARD;
   context.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
 
   // A hex field, because the board is hexes: faint outlines everywhere, lime
@@ -133,25 +134,27 @@ export function drawRunCard(context: CardContext, run: SharedRun, host: string) 
   context.textAlign = "left";
   context.fillText("TERRARUN · RUN RECEIPT", 80, 128);
 
-  context.fillStyle = PAPER;
+  context.fillStyle = BONE;
   context.font = "900 118px system-ui, sans-serif";
   context.fillText(copy.headline, 80, 900);
   context.font = "800 54px system-ui, sans-serif";
   context.fillText(`${copy.distance} · ${copy.area.toUpperCase()}`, 80, 976);
-  context.fillStyle = "#e8dbff";
+  context.fillStyle = MUTED;
   context.font = "700 36px system-ui, sans-serif";
   context.fillText(copy.footnote, 80, 1060);
 
   context.fillStyle = LIME;
   context.font = "900 42px system-ui, sans-serif";
   context.fillText(copy.handle, 80, 1170);
-  context.fillStyle = PAPER;
+  context.fillStyle = BONE;
   context.font = "900 40px system-ui, sans-serif";
   context.textAlign = "right";
   context.fillText(host.toUpperCase().slice(0, 26), 1000, 1170);
   context.textAlign = "left";
-  context.fillStyle = INK;
-  context.fillRect(80, 1200, 920, 8);
+  context.fillStyle = EMBER;
+  context.fillRect(80, 1200, 240, 8);
+  context.fillStyle = FOG;
+  context.fillRect(330, 1200, 670, 2);
 }
 
 export type ShareOutcome = "shared" | "downloaded" | "copied" | "dismissed" | "unavailable";

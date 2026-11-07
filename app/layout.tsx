@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
 import "./globals.css";
+import "./night-run.css";
 
 export const metadata: Metadata = {
   title: "TerraRun | Claim your city, one run at a time",

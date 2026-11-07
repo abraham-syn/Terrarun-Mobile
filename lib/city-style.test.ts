@@ -3,35 +3,48 @@ import { applyToonCity, toonPatch } from "./city-style";
 
 const paintOf = (layer: { id: string; type?: string }) => Object.fromEntries(toonPatch(layer));
 
-describe("toon city palette", () => {
-  it("paints the empty canvas a warm paper instead of grey", () => {
-    expect(paintOf({ id: "background", type: "background" })["background-color"]).toBe("#eef2e6");
+const brightness = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+describe("night-run city palette", () => {
+  it("paints the canvas near-black so the route is the only bright thing", () => {
+    expect(paintOf({ id: "background", type: "background" })["background-color"]).toBe("#0b0d0a");
   });
 
-  it("turns water into Lagos lagoon turquoise", () => {
-    expect(paintOf({ id: "water", type: "fill" })["fill-color"]).toBe("#3fc5d4");
+  it("keeps lagoon water dark enough to sit behind the neon trail", () => {
+    expect(paintOf({ id: "water", type: "fill" })["fill-color"]).toBe("#0a2426");
   });
 
-  it("keeps parks and woodland green", () => {
-    expect(paintOf({ id: "landcover_wood", type: "fill" })["fill-color"]).toBe("#7ecb8f");
-    expect(paintOf({ id: "landuse_park", type: "fill" })["fill-color"]).toBe("#8bd693");
+  it("keeps parks and woodland green without lighting them up", () => {
+    expect(paintOf({ id: "landcover_wood", type: "fill" })["fill-color"]).toBe("#122015");
+    expect(paintOf({ id: "landuse_park", type: "fill" })["fill-color"]).toBe("#15231a");
   });
 
-  it("paints houses a sandy tone with a visible outline", () => {
+  it("paints houses a charcoal block with a visible outline", () => {
     const building = paintOf({ id: "building", type: "fill" });
-    expect(building["fill-color"]).toBe("#e7d8c3");
-    expect(building["fill-outline-color"]).toBe("#c9b294");
+    expect(building["fill-color"]).toBe("#1a1e17");
+    expect(building["fill-outline-color"]).toBe("#262b20");
   });
 
-  it("gives motorways the warmest road colour", () => {
+  it("gives motorways the brightest road colour", () => {
     const motorway = paintOf({ id: "road_motorway", type: "line" });
     const minor = paintOf({ id: "road_minor", type: "line" });
-    expect(motorway["line-color"]).toBe("#ffcf8a");
-    expect(minor["line-color"]).toBe("#fffaf0");
+    expect(motorway["line-color"]).toBe("#6e7446");
+    expect(minor["line-color"]).toBe("#262b22");
   });
 
   it("gives every road a casing so the network reads at a glance", () => {
-    expect(paintOf({ id: "road_primary_casing", type: "line" })["line-color"]).toBe("#e0c8a6");
+    expect(paintOf({ id: "road_primary_casing", type: "line" })["line-color"]).toBe("#333a2c");
+  });
+
+  it("keeps every surface darker than the roads that cross it", () => {
+    const background = paintOf({ id: "background", type: "background" })["background-color"] as string;
+    const motorway = paintOf({ id: "road_motorway", type: "line" })["line-color"] as string;
+    const building = paintOf({ id: "building", type: "fill" })["fill-color"] as string;
+    expect(brightness(background)).toBeLessThan(brightness(building));
+    expect(brightness(building)).toBeLessThan(brightness(motorway));
   });
 
   it("sinks the basemap's own 3D buildings so only territory rises", () => {
@@ -39,19 +52,19 @@ describe("toon city palette", () => {
   });
 
   it("keeps bridges and tunnels in the same road palette as the street", () => {
-    expect(paintOf({ id: "bridge_trunk_primary", type: "line" })["line-color"]).toBe("#ffe0ab");
-    expect(paintOf({ id: "tunnel_motorway_casing", type: "line" })["line-color"]).toBe("#e0c8a6");
+    expect(paintOf({ id: "bridge_trunk_primary", type: "line" })["line-color"]).toBe("#4a5033");
+    expect(paintOf({ id: "tunnel_motorway_casing", type: "line" })["line-color"]).toBe("#333a2c");
   });
 
   it("paints the park layer green, not the default grey-green", () => {
-    expect(paintOf({ id: "park", type: "fill" })["fill-color"]).toBe("#8bd693");
-    expect(paintOf({ id: "park_outline", type: "line" })["line-color"]).toBe("#74c98a");
+    expect(paintOf({ id: "park", type: "fill" })["fill-color"]).toBe("#15231a");
+    expect(paintOf({ id: "park_outline", type: "line" })["line-color"]).toBe("#1f3326");
   });
 
-  it("gives labels an ink colour and a paper halo", () => {
+  it("gives labels a bone-white ink and a black halo", () => {
     const label = paintOf({ id: "place_city", type: "symbol" });
-    expect(label["text-color"]).toBe("#3f3448");
-    expect(label["text-halo-color"]).toBe("#fffdf6");
+    expect(label["text-color"]).toBe("#c3cbba");
+    expect(label["text-halo-color"]).toBe("#080a08");
   });
 
   it("leaves layers it does not recognise untouched", () => {
@@ -80,13 +93,13 @@ describe("applyToonCity", () => {
   it("re-paints every layer it knows about", () => {
     const map = fakeMap([{ id: "background", type: "background" }, { id: "water", type: "fill" }]);
     applyToonCity(map, "day");
-    expect(map.setPaintProperty).toHaveBeenCalledWith("water", "fill-color", "#3fc5d4");
+    expect(map.setPaintProperty).toHaveBeenCalledWith("water", "fill-color", "#0a2426");
   });
 
   it("survives a layer that rejects a property", () => {
     const map = fakeMap([{ id: "water", type: "fill" }, { id: "building", type: "fill" }], "water");
     expect(() => applyToonCity(map, "day")).not.toThrow();
-    expect(map.setPaintProperty).toHaveBeenCalledWith("building", "fill-color", "#e7d8c3");
+    expect(map.setPaintProperty).toHaveBeenCalledWith("building", "fill-color", "#1a1e17");
   });
 
   it("does nothing while the style is still parsing", () => {

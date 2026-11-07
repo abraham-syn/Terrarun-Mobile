@@ -2,6 +2,24 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import {
+  Flame,
+  Footprints,
+  LocateFixed,
+  Navigation,
+  Play,
+  Route,
+  Shield,
+  Sparkles,
+  Square,
+  Target,
+  ThumbsUp,
+  Trophy,
+  Vibrate,
+  Volume2,
+  VolumeX,
+  Zap,
+} from "lucide-react";
 import { AuthControls } from "@/components/auth-controls";
 import { ClaimSparkle } from "@/components/claim-sparkle";
 import { CityPulse, type GameNotice } from "@/components/city-pulse";
@@ -27,9 +45,9 @@ const tips = [
   "Water first, then the extra block.",
 ];
 const splashLessons = [
-  { icon: "①", title: "Move to paint your path.", body: "Every honest step traces a trail through the city." },
-  { icon: "②", title: "Close a loop. Claim inside it.", body: "Run a circle to turn the blocks inside into your territory." },
-  { icon: "③", title: "Defend your colour together.", body: "Climb the board, join a squad, and protect what you earn." },
+  { Icon: Footprints, title: "Move to paint your path.", body: "Every honest step traces a trail through the city." },
+  { Icon: Route, title: "Close a loop. Claim inside it.", body: "Run a circle to turn the blocks inside into your territory." },
+  { Icon: Shield, title: "Defend your colour together.", body: "Climb the board, join a squad, and protect what you earn." },
 ];
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
@@ -350,16 +368,20 @@ export function TerraRunApp() {
 
   if (loading) {
     const lesson = splashLessons[splashStep];
+    const LessonIcon = lesson.Icon;
     return (
       <main className="game-splash">
-        <div className="splash-orb">✦</div>
+        <div className="splash-route" aria-hidden="true"><i /><i /><i /></div>
+        <header className="splash-brand"><Footprints size={20} strokeWidth={2.2} /><span>TERRA<em>RUN</em></span></header>
         <section className="splash-lesson" aria-live="polite">
-          <span className="splash-lesson__number">{lesson.icon}</span>
-          <p className="kicker">HOW TERRARUN WORKS · {splashStep + 1}/3</p>
+          <span className="splash-lesson__icon"><LessonIcon size={22} /></span>
+          <p className="kicker">THE CITY IS THE COURSE · {splashStep + 1}/3</p>
           <h1>{lesson.title}</h1>
           <p>{lesson.body}</p>
         </section>
-        <div className="loading-track" aria-label="Preparing city map"><span style={{ width: `${(splashStep + 1) / splashLessons.length * 100}%` }} /></div>
+        <ol className="splash-steps" aria-hidden="true">
+          {splashLessons.map((item, index) => <li key={item.title} className={index <= splashStep ? "is-on" : ""} />)}
+        </ol>
         <small className="splash-status">Surveying the city board…</small>
       </main>
     );
@@ -373,15 +395,15 @@ export function TerraRunApp() {
         <div className="map-vignette" aria-hidden="true" />
 
         <header className="game-hud">
-          <Link className="wordmark" href="/"><span className="wordmark__mark">✦</span>terra<span>run</span></Link>
+          <Link className="wordmark" href="/"><span className="wordmark__mark"><Footprints size={14} strokeWidth={2.4} /></span>terra<span>run</span></Link>
           <div className="hud-actions">
-            <span className="xp-chip" title="XP banked from today's quests"><b>QUEST XP</b> ✦ {questXp}<small> XP</small></span>
+            <span className="xp-chip" title="XP banked from today's quests"><Sparkles size={13} strokeWidth={2.2} /><b>{questXp}</b><small>QUEST XP</small></span>
             {streak && (streak.days > 0 || streak.best > 0) && (
               <span
                 className={`streak-chip${streak.days === 0 ? " streak-chip--lapsed" : streak.atRisk ? " streak-chip--risk" : ""}`}
                 title={`${streak.days === 0 ? gameCopy.streak_broken.title : streak.atRisk ? gameCopy.streak_risk.title : `${streak.days}-day streak.`} Best: ${streak.best}.`}
               >
-                <b>✦</b>{streak.days > 0 && <span>{streak.days}</span>}<small>{streak.days === 0 ? "START AGAIN" : streak.atRisk ? "RUN TODAY" : "DAY STREAK"}</small>
+                <b><Flame size={12} strokeWidth={2.6} /></b>{streak.days > 0 && <span>{streak.days}</span>}<small>{streak.days === 0 ? "START AGAIN" : streak.atRisk ? "RUN TODAY" : "DAY STREAK"}</small>
                 {freeze.visible && <button
                   type="button"
                   className="streak-freeze__button"
@@ -391,15 +413,13 @@ export function TerraRunApp() {
                 >{freeze.label}</button>}
               </span>
             )}
-            <button className="sound-toggle" onClick={() => { armFeedback(); toggleSound(); }} aria-pressed={soundOn} aria-label={soundOn ? "Turn game sounds off" : "Turn game sounds on"}>{soundOn ? "♬" : "♩"}</button>
-            <button className="sound-toggle sound-toggle--vib" onClick={() => { armFeedback(); toggleHaptics(); }} aria-pressed={hapticsOn} aria-label={hapticsOn ? "Turn vibrations off" : "Turn vibrations on"}>≈</button>
             <RunnerAvatar seed={session?.user.username ?? "terrarun-runner"} size={38} />
             <AuthControls />
           </div>
         </header>
 
         <aside className="mission-hud">
-          <div className="mission-hud__eyebrow"><span className="pulse-dot" /> TODAY&apos;S QUEST {nextQuest ? <b>+{nextQuest.xp} XP</b> : quests.length ? <b>BOARD CLEARED</b> : null}</div>
+          <div className="mission-hud__eyebrow"><span className="pulse-dot" /><Target size={13} strokeWidth={2.4} /> TODAY&apos;S QUEST {nextQuest ? <b>+{nextQuest.xp} XP</b> : quests.length ? <b>BOARD CLEARED</b> : null}</div>
           <h1>{!location ? "Find yourself." : nextQuest ? nextQuest.label : quests.length ? "Today is cleared." : "Loading today's board."}</h1>
           <p>{!location ? "Turn on location." : nextQuest ? `${Math.max(0, nextQuest.target - nextQuest.progress)} more to go.` : "Every quest is banked. A fresh board lands tomorrow."}</p>
           <div className="mission-hud__progress"><span style={{ width: `${shownQuest ? Math.min(100, shownQuest.progress / shownQuest.target * 100) : 0}%` }} /></div>
@@ -411,42 +431,60 @@ export function TerraRunApp() {
         </aside>
 
         <div className="map-controls">
-          <button className="round-control" onClick={() => { armFeedback(); playFeedback("tap"); setFocusSignal((value) => value + 1); locateMe(); }} aria-label="Find my location">◎</button>
+          <button className="round-control" onClick={() => { armFeedback(); playFeedback("tap"); setFocusSignal((value) => value + 1); locateMe(); }} aria-label="Find my location"><LocateFixed size={20} strokeWidth={2.1} /></button>
           <div className={`gps-pill gps-pill--${locationState}`}>
             <span /> {locationState === "ready" ? "GPS locked" : locationState === "blocked" ? "Tap to enable GPS" : "Finding GPS"}
           </div>
         </div>
 
-        <section className="run-console" aria-label="Run controls">
-          <div className="run-console__metric"><b>{distance}</b><span>KM MOVED</span></div>
-          <div className="run-console__metric"><b>{run.isRunning ? formatDuration(run.durationSeconds) : cityRank ? `#${cityRank}` : "—"}</b><span>{run.isRunning ? "ON THE MOVE" : "CITY RANK"}</span></div>
-          <button disabled={run.isStarting || run.isSaving} className={run.isRunning ? "finish-run" : "start-run"} onClick={() => {
-            armFeedback();
-            if (!run.isRunning && !session) {
-              window.dispatchEvent(new Event("terrarun-open-signup"));
-              return;
-            }
-            if (run.canResume) { playFeedback("tap"); void resume(); return; }
-            if (run.isRunning) { playFeedback("tap"); void stop(); } else { playFeedback("start"); void start(); }
-          }}>
-            <span className="run-button-icon">{run.isRunning ? "■" : "▶"}</span>{run.isSaving ? "Saving" : run.canResume ? "Continue" : run.isStarting ? "Starting" : run.isRunning ? "Finish" : "Start run"}
-          </button>
+        <section className={`run-dock${run.isRunning ? " is-live" : ""}`} aria-label="Run controls">
+          <div className="run-dock__stats">
+            <div><b>{distance}</b><span>KM MOVED</span></div>
+            <div><b>{run.isRunning ? formatDuration(run.durationSeconds) : cityRank ? `#${cityRank}` : "—"}</b><span>{run.isRunning ? "ELAPSED" : "CITY RANK"}</span></div>
+            <div><b>{streak?.days ?? 0}</b><span>DAY STREAK</span></div>
+          </div>
+          <div className="run-dock__row">
+            <button type="button" className="dock-key" onClick={() => { armFeedback(); toggleHaptics(); }} aria-pressed={hapticsOn} aria-label={hapticsOn ? "Turn vibrations off" : "Turn vibrations on"}>
+              <Vibrate size={20} strokeWidth={2} /><span>{hapticsOn ? "Haptics" : "Silent"}</span>
+            </button>
+            <button
+              type="button"
+              disabled={run.isStarting || run.isSaving}
+              className={`run-disc${run.isRunning ? " is-live" : ""}`}
+              onClick={() => {
+                armFeedback();
+                if (!run.isRunning && !session) {
+                  window.dispatchEvent(new Event("terrarun-open-signup"));
+                  return;
+                }
+                if (run.canResume) { playFeedback("tap"); void resume(); return; }
+                if (run.isRunning) { playFeedback("tap"); void stop(); } else { playFeedback("start"); void start(); }
+              }}
+              aria-label={run.isRunning ? "Finish run" : "Start run"}
+            >
+              <span className="run-disc__icon">{run.isRunning ? <Square size={22} strokeWidth={2.4} fill="currentColor" /> : <Play size={26} strokeWidth={2.2} fill="currentColor" />}</span>
+              <span className="run-disc__label">{run.isSaving ? "Saving" : run.canResume ? "Continue" : run.isStarting ? "Starting" : run.isRunning ? "Finish" : "Start run"}</span>
+            </button>
+            <button type="button" className="dock-key" onClick={() => { armFeedback(); toggleSound(); }} aria-pressed={soundOn} aria-label={soundOn ? "Turn game sounds off" : "Turn game sounds on"}>
+              {soundOn ? <Volume2 size={20} strokeWidth={2} /> : <VolumeX size={20} strokeWidth={2} />}<span>{soundOn ? "Audio on" : "Muted"}</span>
+            </button>
+          </div>
         </section>
         {location && !run.isRunning && !showCityDrop && !run.error && <aside className="map-waiting" aria-live="polite">
-          <span className="map-waiting__finger" aria-hidden="true">☝</span>
+          <span className="map-waiting__finger" aria-hidden="true"><Navigation size={20} strokeWidth={2.2} /></span>
           <div><p>YOUR MAP IS READY</p><b>It&apos;s waiting for you.</b><small>Tap Start run. Move. Claim purple.</small></div>
         </aside>}
         {run.error && <p className="run-error">{run.error}{run.canResume && <button onClick={discard}>Discard saved run</button>}</p>}
         {streakNotice && <p className="streak-notice" aria-live="polite">{streakNotice}<button onClick={() => setStreakNotice("")} aria-label="Dismiss streak message">×</button></p>}
         {run.queued > 0 && <p className="run-queued" aria-live="polite">{run.queued} GPS point{run.queued === 1 ? "" : "s"} saved on this device. They sync when you are back online.</p>}
-        {run.summary && <aside className="run-recap" aria-live="polite"><span>✦</span><div><p>RUN SAVED</p><b>{run.summary.claimed + run.summary.enclosed} blocks · {Math.round(run.distanceMeters)}m</b><small>{run.summary.rewards_held ? "GPS check held this run's rewards. The run stays in your history." : run.summary.rewards?.length ? `+${run.summary.xp} XP · ${run.summary.rewards.length} reward${run.summary.rewards.length === 1 ? "" : "s"} banked` : `+${run.summary.xp} XP · saved to your city history`}</small></div><button onClick={dismissSummary} aria-label="Close run recap">×</button></aside>}
+        {run.summary && <aside className="run-recap" aria-live="polite"><span><Trophy size={20} strokeWidth={2.2} /></span><div><p>RUN SAVED</p><b>{run.summary.claimed + run.summary.enclosed} blocks · {Math.round(run.distanceMeters)}m</b><small>{run.summary.rewards_held ? "GPS check held this run's rewards. The run stays in your history." : run.summary.rewards?.length ? `+${run.summary.xp} XP · ${run.summary.rewards.length} reward${run.summary.rewards.length === 1 ? "" : "s"} banked` : `+${run.summary.xp} XP · saved to your city history`}</small></div><button onClick={dismissSummary} aria-label="Close run recap">×</button></aside>}
         <div className="territory-legend" aria-label="Territory colours"><span><i className="mine" /> Yours</span><span><i className="rival" /> Rival</span><span><i className="open" /> Open</span>{charted && <span><i className="fog" /> Fog</span>}</div>
         <div className="smart-tip">✦ {tip}</div>
         {selectedRival && <aside className="rival-card" aria-label={`${selectedRival.username} actions`}>
           <button className="rival-card__close" onClick={() => setSelectedRival(null)} aria-label="Close runner actions">×</button>
           <RunnerAvatar seed={selectedRival.username} size={48} />
           <div><p>RIVAL RUNNER</p><h2>{selectedRival.username}</h2><small>Holding a {selectedRival.strength}% strong block nearby</small></div>
-          <div className="rival-card__actions"><button onClick={() => void signalRival("HYPE")}>👏 Hype</button><button onClick={() => void signalRival("CHALLENGE")}>⚡ I&apos;m coming</button><button onClick={() => void signalRival("DEFEND")}>🛡 Back off</button></div>
+          <div className="rival-card__actions"><button onClick={() => void signalRival("HYPE")}><ThumbsUp size={14} /> Hype</button><button onClick={() => void signalRival("CHALLENGE")}><Zap size={14} /> I&apos;m coming</button><button onClick={() => void signalRival("DEFEND")}><Shield size={14} /> Back off</button></div>
         </aside>}
         <CityPulse accessToken={session?.access_token} userId={session?.user.id} notice={celebration} queue={cascade} onDismiss={() => { if (cascade.length) setCascade((current) => current.slice(1)); else setCelebration(null); }} onAppear={handleNotice} />
         {showCityDrop && <GameKickoff

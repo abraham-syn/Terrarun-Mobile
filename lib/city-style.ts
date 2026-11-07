@@ -6,12 +6,44 @@
  * future style swap from blanking the map: an unknown layer is simply skipped.
  */
 
-import { phasePalette, type DayPhase } from "./world";
+import type { DayPhase } from "./world";
 
-const ink = "#3f3448";
-const paper = "#fffdf6";
-const lagoon = "#3fc5d4";
-const roadCasing = "#e0c8a6";
+const ink = "#c3cbba";
+const paper = "#080a08";
+const lagoon = "#0a2426";
+const roadCasing = "#333a2c";
+
+/**
+ * The board is a night run, not a paper map. Every surface stays under the
+ * brightness of the streets so territory colour and the live trail remain the
+ * loudest thing on screen.
+ */
+const night = {
+  canvas: "#0b0d0a",
+  water: "#0a2426",
+  waterLine: "#123a3a",
+  wood: "#122015",
+  park: "#15231a",
+  parkLine: "#1f3326",
+  building: "#1a1e17",
+  buildingLine: "#262b20",
+  residential: "#0f120e",
+  landuse: "#111510",
+  motorway: "#6e7446",
+  trunk: "#4a5033",
+  secondary: "#2e342a",
+  minor: "#262b22",
+  rail: "#3b3a32",
+  boundary: "#5a6b24",
+} as const;
+
+/** Sky per day phase, all of it dark enough to belong to the same night board. */
+const skyByPhase = {
+  dawn: { sky: "#141008", horizon: "#2a1e10", fog: "#1a140c" },
+  day: { sky: "#0a1210", horizon: "#16241c", fog: "#0e1a14" },
+  dusk: { sky: "#150b08", horizon: "#2a1410", fog: "#1a0f0b" },
+  night: { sky: "#040607", horizon: "#0a0f0c", fog: "#070b08" },
+} as const;
 
 export type PaintWrite = [property: string, value: string | number];
 
@@ -25,12 +57,12 @@ export type CitySurface = {
 export function toonPatch(layer: { id: string; type?: string }): PaintWrite[] {
   const { id, type } = layer;
 
-  if (id === "background") return [["background-color", "#eef2e6"]];
+  if (id === "background") return [["background-color", night.canvas]];
 
   if (type === "symbol") {
     const overWater = id.includes("water");
     return [
-      ["text-color", overWater ? "#0f7486" : ink],
+      ["text-color", overWater ? "#79c9c2" : ink],
       ["text-halo-color", paper],
     ];
   }
@@ -41,32 +73,32 @@ export function toonPatch(layer: { id: string; type?: string }): PaintWrite[] {
 
   if (id.includes("building")) {
     return [
-      ["fill-color", "#e7d8c3"],
-      ["fill-outline-color", "#c9b294"],
+      ["fill-color", night.building],
+      ["fill-outline-color", night.buildingLine],
     ];
   }
 
   const isRoad = id.startsWith("road_") || id.startsWith("bridge_") || id.startsWith("tunnel_") || id.startsWith("rail");
   if (isRoad && type !== "fill") {
     if (id.includes("casing") || id.includes("outline")) return [["line-color", roadCasing]];
-    if (id.includes("motorway")) return [["line-color", "#ffcf8a"]];
-    if (id.includes("trunk") || id.includes("primary")) return [["line-color", "#ffe0ab"]];
-    if (id.includes("secondary") || id.includes("tertiary")) return [["line-color", "#fff4dd"]];
-    if (id.includes("rail")) return [["line-color", "#b9aec2"]];
-    return [["line-color", "#fffaf0"]];
+    if (id.includes("motorway")) return [["line-color", night.motorway]];
+    if (id.includes("trunk") || id.includes("primary")) return [["line-color", night.trunk]];
+    if (id.includes("secondary") || id.includes("tertiary")) return [["line-color", night.secondary]];
+    if (id.includes("rail")) return [["line-color", night.rail]];
+    return [["line-color", night.minor]];
   }
 
-  if (id.includes("boundary")) return [["line-color", "#b98bd6"]];
+  if (id.includes("boundary")) return [["line-color", night.boundary]];
 
-  if (id.includes("landcover_wood")) return [["fill-color", "#7ecb8f"]];
-  if (id.includes("landcover_grass")) return [["fill-color", "#9adf9b"]];
-  if (id === "park_outline") return [["line-color", "#74c98a"]];
-  if (id === "park" || id.includes("landuse_park")) return [["fill-color", "#8bd693"]];
-  if (id.includes("landuse_cemetery")) return [["fill-color", "#b9d6a8"]];
-  if (id.includes("landuse_residential")) return [["fill-color", "#f3e9d6"]];
-  if (id.includes("landuse")) return [["fill-color", "#f1e7d3"]];
+  if (id.includes("landcover_wood")) return [["fill-color", night.wood]];
+  if (id.includes("landcover_grass")) return [["fill-color", night.park]];
+  if (id === "park_outline") return [["line-color", night.parkLine]];
+  if (id === "park" || id.includes("landuse_park")) return [["fill-color", night.park]];
+  if (id.includes("landuse_cemetery")) return [["fill-color", night.wood]];
+  if (id.includes("landuse_residential")) return [["fill-color", night.residential]];
+  if (id.includes("landuse")) return [["fill-color", night.landuse]];
 
-  if (id.includes("water")) return [["fill-color", lagoon], ["line-color", lagoon]];
+  if (id.includes("water")) return [["fill-color", lagoon], ["line-color", night.waterLine]];
 
   return [];
 }
@@ -87,12 +119,12 @@ export function applyToonCity(map: CitySurface, phase: DayPhase = "day"): void {
     }
   }
 
-  const palette = phasePalette[phase];
+  const sky = skyByPhase[phase];
   try {
     map.setSky?.({
-      "sky-color": phase === "night" ? "#08101f" : palette.fog,
-      "horizon-color": palette.haze,
-      "fog-color": palette.fog,
+      "sky-color": sky.sky,
+      "horizon-color": sky.horizon,
+      "fog-color": sky.fog,
       "fog-ground-blend": 0.85,
       "horizon-fog-blend": 0.7,
       "sky-horizon-blend": 0.5,
